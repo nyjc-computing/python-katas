@@ -465,7 +465,43 @@ print(bin_search(li, 11))
 print(bin_search(li, 12))
 ```
 
-### 19. 2-D multiplication array
+### 19. Minimum coins for an amount
+
+**Skills:** greedy, accumulator, arithmetic operators, fixed iteration
+
+**Question:**
+The coin denominations `50`, `20`, `10`, `5` and `1` cents can make any amount. Making change the greedy way means always taking as many of the largest denomination as possible before moving on to the next; for these denominations that also uses the fewest coins. (Not every denomination system behaves this well — with coins `1`, `3` and `4`, the amount `6` is made cheapest as `3 + 3`, but greedy takes `4 + 1 + 1`.)
+
+Define a function `min_coins(amount)` that takes an amount in cents and returns the fewest number of coins that make it up, using the greedy strategy. Use it to print the coin count for 63, 11, 75 and 3 cents:
+
+```
+63: 5 coins
+11: 2 coins
+75: 3 coins
+3: 3 coins
+```
+
+**Hints:**
+Walk the denominations largest-first, in the list `[50, 20, 10, 5, 1]`. For each coin, `amount // coin` is how many of that coin fit into the amount; add it to the count. The amount still to make afterwards is `amount % coin`.
+
+Print each line with `f"{amount}: {min_coins(amount)} coins"`.
+
+**Solution:**
+```python
+def min_coins(amount):
+    count = 0
+    for coin in [50, 20, 10, 5, 1]:
+        count += amount // coin
+        amount = amount % coin
+    return count
+
+
+for amount in [63, 11, 75, 3]:
+    print(f"{amount}: {min_coins(amount)} coins")
+```
+
+
+### 20. 2-D multiplication array
 
 **Skills:** input, tokenisation, cartesian product, nested data structure, accumulator
 
@@ -502,7 +538,7 @@ for i in range(x):
 print(matrix)
 ```
 
-### 20. Multiplication table
+### 21. Multiplication table
 
 **Skills:** function, fixed iteration, string formatting, output
 
@@ -538,7 +574,7 @@ mult_table(5)
 
 
 ## 4. Strings & character methods
-### 21. Count letters and digits in a sentence
+### 22. Count letters and digits in a sentence
 
 **Skills:** input, string methods, accumulator, selection
 
@@ -576,7 +612,7 @@ print("LETTERS", d["LETTERS"])
 print("DIGITS", d["DIGITS"])
 ```
 
-### 22. Count upper-case and lower-case letters
+### 23. Count upper-case and lower-case letters
 
 **Skills:** input, string methods, accumulator, selection
 
@@ -614,7 +650,7 @@ print("UPPER CASE", d["UPPER CASE"])
 print("LOWER CASE", d["LOWER CASE"])
 ```
 
-### 23. Compute a + aa + aaa + aaaa
+### 24. Compute a + aa + aaa + aaaa
 
 **Skills:** input, data types, arithmetic operators, output
 
@@ -646,7 +682,7 @@ n4 = int(a + a + a + a)
 print(n1 + n2 + n3 + n4)
 ```
 
-### 24. Percent-encode a string
+### 25. Percent-encode a string
 
 **Skills:** function, fixed iteration, selection, string formatting, membership check
 
@@ -674,7 +710,7 @@ print(percent_encode("!*'();:@&=+$,/?%#[]"))
 print(percent_encode("Send a message"))
 ```
 
-### 25. Unwrap a Google redirect URL
+### 26. Unwrap a Google redirect URL
 
 **Skills:** function, string methods, tokenisation, search, early return
 
@@ -708,7 +744,7 @@ redirect_url = (
 print(undirect(redirect_url))
 ```
 
-### 26. Look-and-say sequence
+### 27. Look-and-say sequence
 
 **Skills:** accumulator, indexed iteration, conditional iteration, string formatting
 
@@ -751,7 +787,51 @@ for _ in range(8):
 ```
 
 
-### 27. Count each word in a text file
+### 28. Luhn algorithm
+
+**Skills:** data validation, accumulator, indexed iteration, arithmetic operators
+
+**Question:**
+The Luhn algorithm validates numbers that end in a check digit, such as credit-card numbers. Starting from the rightmost digit and moving left, every second digit is doubled; a doubled digit that exceeds 9 is reduced by subtracting 9. The number is valid when the resulting digit sum is a multiple of 10.
+
+Define a function `luhn_valid(number)` that takes the number as a string and returns `True` when it passes the check, or `False` otherwise. Use it to validate these numbers, printing one line per number:
+
+```
+79927398713 is valid
+79927398714 is invalid
+4242424242424242 is valid
+```
+
+**Hints:**
+Count positions from the right: as `i` runs over `range(len(number))`, the digit `i` places from the right is `number[len(number) - 1 - i]`. The digits to double are the ones where `i % 2 == 1`.
+
+When a doubled digit exceeds 9, subtract 9 — the same as adding its two digits: 16 becomes 1 + 6 = 7.
+
+Return the check directly as a comparison: `total % 10 == 0`.
+
+**Solution:**
+```python
+def luhn_valid(number):
+    total = 0
+    for i in range(len(number)):
+        digit = int(number[len(number) - 1 - i])
+        if i % 2 == 1:
+            digit = 2 * digit
+            if digit > 9:
+                digit = digit - 9
+        total += digit
+    return total % 10 == 0
+
+
+for number in ["79927398713", "79927398714", "4242424242424242"]:
+    if luhn_valid(number):
+        print(f"{number} is valid")
+    else:
+        print(f"{number} is invalid")
+```
+
+
+### 29. Count each word in a text file
 
 **Skills:** tokenisation, file IO, dict, accumulator, string methods, selection
 
@@ -832,7 +912,7 @@ for word, count in counts.items():
 ```
 
 
-### 28. Parse a quoted CSV file without the csv module
+### 30. Parse a quoted CSV file without the csv module
 
 **Skills:** tokenisation, file IO, conditional iteration, indexed iteration, selection, accumulator, function
 
@@ -911,11 +991,203 @@ with open("books.csv") as f:
 ```
 
 
+### 31. Parse a FASTQ sequencing file
+
+**Skills:** file IO, indexed iteration, string methods, accumulator
+
+**Question:**
+A FASTQ file stores DNA sequencing reads as records of four lines: a header line starting with `@` that names the read, the sequence of bases on its own line, a line starting with `+` that this kata ignores, and a quality line as long as the sequence. (Real sequencing runs ship files with millions of records; the file here has three.)
+
+The text file `sample.fastq.txt` is supplied with this kata and listed in its Files tab. It contains:
+
+```
+@READ1
+GATCTTGCCAAT
++
+IIIIIHHHHFFF
+@READ2
+TTGACCTGACGATTG
++
+IIIIIIIIIIIIII
+@READ3
+ACTTATAGGC
++
+HHHHIIIIII
+```
+
+For each record, print the read name — the header without its leading `@` — followed by the length of the sequence and how many `G` and `C` bases it contains:
+
+```
+READ1 12 5
+READ2 15 7
+READ3 10 4
+```
+
+**Files:**
+`sample.fastq.txt`
+```
+@READ1
+GATCTTGCCAAT
++
+IIIIIHHHHFFF
+@READ2
+TTGACCTGACGATTG
++
+IIIIIIIIIIIIII
+@READ3
+ACTTATAGGC
++
+HHHHIIIIII
+```
+
+**Hints:**
+Read the whole file and split it into lines with `f.read().splitlines()`. The first line of a record sits at an index that is a multiple of 4, so walk the records with `for i in range(0, len(lines), 4)`: the header is `lines[i]` and the sequence is `lines[i + 1]`.
+
+Slice the name off the header with `header[1:]`, and count the `G` and `C` bases with `sequence.count("G") + sequence.count("C")`.
+
+**Solution:**
+```python
+with open("sample.fastq.txt") as f:
+    lines = f.read().splitlines()
+
+for i in range(0, len(lines), 4):
+    header = lines[i]
+    sequence = lines[i + 1]
+    gc = sequence.count("G") + sequence.count("C")
+    name = header[1:]
+    print(f"{name} {len(sequence)} {gc}")
+```
+
+
+### 32. Diff two text files
+
+**Skills:** file IO, nested data structure, indexed iteration, conditional iteration
+
+**Question:**
+The diff of two text files is the list of shared, removed and added lines that turns the first file into the second. The standard way computes the longest common subsequence — the longest list of lines that appears in both files in the same order — and reports the lines around it as removed or added.
+
+The text files `plan_v1.txt` and `plan_v2.txt` are supplied with this kata and listed in its Files tab. `plan_v1.txt` contains:
+
+```
+Rise at seven
+Pack the tent
+Break camp
+Row across the lake
+Cook dinner
+Watch the sunset
+Sleep under the stars
+```
+
+`plan_v2.txt` contains:
+
+```
+Rise at seven
+Fold the tent
+Break camp
+Row across the lake
+Visit the lighthouse
+Cook dinner
+Watch the sunset
+```
+
+Print the diff of the two files: each shared line prefixed with `= `, each removed line with `- ` and each added line with `+ `. Where both a removal and an addition keep the common subsequence as long as possible, take the addition first. The output is:
+
+```
+= Rise at seven
++ Fold the tent
+- Pack the tent
+= Break camp
+= Row across the lake
++ Visit the lighthouse
+= Cook dinner
+= Watch the sunset
+- Sleep under the stars
+```
+
+**Files:**
+`plan_v1.txt`
+```
+Rise at seven
+Pack the tent
+Break camp
+Row across the lake
+Cook dinner
+Watch the sunset
+Sleep under the stars
+```
+
+`plan_v2.txt`
+```
+Rise at seven
+Fold the tent
+Break camp
+Row across the lake
+Visit the lighthouse
+Cook dinner
+Watch the sunset
+```
+
+**Hints:**
+Make `table` a list of `(a_count + 1)` rows, each a list of `(b_count + 1)` zeros: `table[i][j]` will hold the length of the longest common subsequence of the remaining lines `a_lines[i:]` and `b_lines[j:]`.
+
+Fill the table bottom-up, with `i` running from `a_count - 1` down to `0` and `j` from `b_count - 1` down to `0`: matching lines give `table[i][j] = table[i + 1][j + 1] + 1`, and otherwise `table[i][j] = max(table[i + 1][j], table[i][j + 1])`.
+
+Walk both files from the start with two indexes `i` and `j`. Matching lines are shared: emit `= `, step both. Otherwise emit whichever of the `+ ` and `- ` steps looks into the larger table cell — `table[i][j + 1]` versus `table[i + 1][j]`, ties to the `+ ` step — and step just that file. When one file runs out, emit the other file's remaining lines as `- ` or `+ `.
+
+**Solution:**
+```python
+def diff_lines(a_lines, b_lines):
+    a_count = len(a_lines)
+    b_count = len(b_lines)
+    table = []
+    for _ in range(a_count + 1):
+        table.append([0] * (b_count + 1))
+
+    for i in range(a_count - 1, -1, -1):
+        for j in range(b_count - 1, -1, -1):
+            if a_lines[i] == b_lines[j]:
+                table[i][j] = table[i + 1][j + 1] + 1
+            else:
+                table[i][j] = max(table[i + 1][j], table[i][j + 1])
+
+    output = []
+    i = 0
+    j = 0
+    while i < a_count and j < b_count:
+        if a_lines[i] == b_lines[j]:
+            output.append("= " + a_lines[i])
+            i += 1
+            j += 1
+        elif table[i][j + 1] >= table[i + 1][j]:
+            output.append("+ " + b_lines[j])
+            j += 1
+        else:
+            output.append("- " + a_lines[i])
+            i += 1
+    while i < a_count:
+        output.append("- " + a_lines[i])
+        i += 1
+    while j < b_count:
+        output.append("+ " + b_lines[j])
+        j += 1
+    return output
+
+
+with open("plan_v1.txt") as f:
+    a_lines = f.read().splitlines()
+with open("plan_v2.txt") as f:
+    b_lines = f.read().splitlines()
+
+for line in diff_lines(a_lines, b_lines):
+    print(line)
+```
+
+
 ---
 
 # Part B — Built-in data structures
 ## 5. Lists & slicing
-### 29. Build a list of squares (1–20)
+### 33. Build a list of squares (1–20)
 
 **Skills:** function, fixed iteration, accumulator, arithmetic operators
 
@@ -939,7 +1211,7 @@ def print_list():
 print_list()
 ```
 
-### 30. First 5 elements of a list
+### 34. First 5 elements of a list
 
 **Skills:** function, accumulator, slicing, output
 
@@ -964,7 +1236,7 @@ def print_list():
 print_list()
 ```
 
-### 31. Last 5 elements of a list
+### 35. Last 5 elements of a list
 
 **Skills:** function, accumulator, slicing, output
 
@@ -989,7 +1261,7 @@ def print_list():
 print_list()
 ```
 
-### 32. All elements except the first 5
+### 36. All elements except the first 5
 
 **Skills:** function, accumulator, slicing, output
 
@@ -1014,7 +1286,7 @@ def print_list():
 print_list()
 ```
 
-### 33. Print a string in reverse
+### 37. Print a string in reverse
 
 **Skills:** input, slicing, output
 
@@ -1043,7 +1315,7 @@ s = s[::-1]
 print(s)
 ```
 
-### 34. Characters at even indexes
+### 38. Characters at even indexes
 
 **Skills:** input, slicing, output
 
@@ -1072,7 +1344,7 @@ s = s[::2]
 print(s)
 ```
 
-### 35. Remove duplicates, preserving order
+### 39. Remove duplicates, preserving order
 
 **Skills:** tuple and list, membership check, fixed iteration, output
 
@@ -1094,7 +1366,7 @@ print(values)
 ```
 
 ## 6. Tuples
-### 36. Comma-separated numbers → list and tuple
+### 40. Comma-separated numbers → list and tuple
 
 **Skills:** input, tokenisation, tuple and list, data types, output
 
@@ -1127,7 +1399,7 @@ print(items)
 print(tuple_items)
 ```
 
-### 37. Tuple of squares (1–20)
+### 41. Tuple of squares (1–20)
 
 **Skills:** function, fixed iteration, tuple and list, arithmetic operators
 
@@ -1152,7 +1424,7 @@ def print_tuple():
 print_tuple()
 ```
 
-### 38. Print the two halves of a tuple
+### 42. Print the two halves of a tuple
 
 **Skills:** tuple and list, slicing, output
 
@@ -1171,7 +1443,7 @@ print(first_half)
 print(second_half)
 ```
 
-### 39. Even values of a tuple as a new tuple
+### 43. Even values of a tuple as a new tuple
 
 **Skills:** fixed iteration, selection, tuple and list, output
 
@@ -1195,7 +1467,7 @@ print(evens)
 ```
 
 ## 7. Dictionaries
-### 40. Dictionary of squares {i: i²}
+### 44. Dictionary of squares {i: i²}
 
 **Skills:** input, dict, fixed iteration, arithmetic operators, output
 
@@ -1228,7 +1500,7 @@ for i in range(1, n + 1):
 print(squares)
 ```
 
-### 41. Dictionary of squares, 1–3
+### 45. Dictionary of squares, 1–3
 
 **Skills:** function, dict, fixed iteration, arithmetic operators
 
@@ -1252,7 +1524,7 @@ def print_dict():
 print_dict()
 ```
 
-### 42. Dictionary of squares, 1–20
+### 46. Dictionary of squares, 1–20
 
 **Skills:** function, dict, fixed iteration, arithmetic operators
 
@@ -1276,7 +1548,7 @@ def print_dict():
 print_dict()
 ```
 
-### 43. Dictionary of squares — print the values only
+### 47. Dictionary of squares — print the values only
 
 **Skills:** function, dict, fixed iteration, output
 
@@ -1302,7 +1574,7 @@ def print_dict():
 print_dict()
 ```
 
-### 44. Dictionary of squares — print the keys only
+### 48. Dictionary of squares — print the keys only
 
 **Skills:** function, dict, fixed iteration, output
 
@@ -1328,7 +1600,7 @@ def print_dict():
 print_dict()
 ```
 
-### 45. Count each character in a string
+### 49. Count each character in a string
 
 **Skills:** input, dict, accumulator, output
 
@@ -1372,7 +1644,7 @@ for char, count in counts.items():
 
 # Part C — Functional & idiomatic Python
 ## 8. List comprehensions
-### 46. "Square" each odd number in a list
+### 50. "Square" each odd number in a list
 
 **Skills:** input, tokenisation, list comprehension, mapping, filtering
 
@@ -1401,7 +1673,7 @@ numbers = [str(int(x)**2) for x in values.split(",") if int(x) % 2 != 0]
 print(",".join(numbers))
 ```
 
-### 47. Remove even numbers from a list
+### 51. Remove even numbers from a list
 
 **Skills:** list comprehension, filtering, arithmetic operators
 
@@ -1418,7 +1690,7 @@ li = [x for x in li if x % 2 != 0]
 print(li)
 ```
 
-### 48. Remove numbers divisible by 5 and 7
+### 52. Remove numbers divisible by 5 and 7
 
 **Skills:** list comprehension, filtering, arithmetic operators, logical operators
 
@@ -1435,7 +1707,7 @@ li = [x for x in li if x % 5 != 0 and x % 7 != 0]
 print(li)
 ```
 
-### 49. Remove all occurrences of a value
+### 53. Remove all occurrences of a value
 
 **Skills:** list comprehension, filtering, comparison operators
 
@@ -1452,7 +1724,7 @@ li = [x for x in li if x != 24]
 print(li)
 ```
 
-### 50. Drop the even-indexed elements
+### 54. Drop the even-indexed elements
 
 **Skills:** list comprehension, indexed iteration, filtering
 
@@ -1470,7 +1742,7 @@ li = [x for (i, x) in enumerate(li) if i % 2 != 0]
 print(li)
 ```
 
-### 51. Drop elements at given indexes
+### 55. Drop elements at given indexes
 
 **Skills:** list comprehension, indexed iteration, membership check
 
@@ -1489,7 +1761,7 @@ print(li)
 ```
 
 ## 9. Recursion
-### 52. Factorial
+### 56. Factorial
 
 **Skills:** recursion, input, output
 
@@ -1523,7 +1795,7 @@ x = int(input())
 print(fact(x))
 ```
 
-### 53. f(n) = f(n−1) + 100
+### 57. f(n) = f(n−1) + 100
 
 **Skills:** recursion, input, output
 
@@ -1560,7 +1832,7 @@ n = int(input())
 print(f(n))
 ```
 
-### 54. Fibonacci number f(n)
+### 58. Fibonacci number f(n)
 
 **Skills:** recursion, input, output
 
@@ -1602,7 +1874,7 @@ n = int(input())
 print(f(n))
 ```
 
-### 55. Fibonacci sequence as a comma-separated string
+### 59. Fibonacci sequence as a comma-separated string
 
 **Skills:** recursion, list comprehension, mapping, input, output
 
@@ -1653,7 +1925,7 @@ print(",".join(values))
 
 # Part D — OOP, errors & introspection
 ## 10. Classes & objects
-### 56. A string-handling class
+### 60. A string-handling class
 
 **Skills:** class, input, string methods, output
 
@@ -1686,7 +1958,7 @@ string_obj.get_string()
 string_obj.print_string()
 ```
 
-### 57. Class attribute vs instance attribute
+### 61. Class attribute vs instance attribute
 
 **Skills:** class, class attribute, output
 
@@ -1724,7 +1996,7 @@ nico.name = "Nico"
 print(f"{Person.name} name is {nico.name}")
 ```
 
-### 58. Circle with an area method
+### 62. Circle with an area method
 
 **Skills:** class, arithmetic operators, output
 
@@ -1748,7 +2020,7 @@ circle = Circle(2)
 print(circle.area())
 ```
 
-### 59. Rectangle with an area method
+### 63. Rectangle with an area method
 
 **Skills:** class, arithmetic operators, output
 
@@ -1773,7 +2045,7 @@ rectangle = Rectangle(2, 10)
 print(rectangle.area())
 ```
 
-### 60. Caesar cipher class
+### 64. Caesar cipher class
 
 **Skills:** class, string methods, fixed iteration, arithmetic operators
 
@@ -1822,7 +2094,7 @@ print(cipher.decode(encoded))
 
 
 ## 11. Inheritance, polymorphism & static methods
-### 61. American and its subclass NewYorker
+### 65. American and its subclass NewYorker
 
 **Skills:** class, inheritance
 
@@ -1848,7 +2120,7 @@ print(american)
 print(new_yorker)
 ```
 
-### 62. Shape and Square: overriding `area()`
+### 66. Shape and Square: overriding `area()`
 
 **Skills:** class, inheritance, polymorphism, output
 
@@ -1881,7 +2153,7 @@ square = Square(3)
 print(square.area())
 ```
 
-### 63. Person, Male, Female — polymorphic `get_gender()`
+### 67. Person, Male, Female — polymorphic `get_gender()`
 
 **Skills:** class, inheritance, polymorphism, output
 
@@ -1914,7 +2186,7 @@ print(male.get_gender())
 print(female.get_gender())
 ```
 
-### 64. A class with a static method
+### 68. A class with a static method
 
 **Skills:** class, staticmethod, output
 
@@ -1938,7 +2210,7 @@ American.print_nationality()
 ```
 
 ## 12. Exceptions & assertions
-### 65. Raise a RuntimeError
+### 69. Raise a RuntimeError
 
 **Skills:** exception raising
 
@@ -1953,7 +2225,7 @@ Use the `raise` statement to raise an exception.
 raise RuntimeError('something wrong')
 ```
 
-### 66. Catch a division by zero
+### 70. Catch a division by zero
 
 **Skills:** exception handling, function, output
 
@@ -1979,7 +2251,7 @@ finally:
     print('In finally block for cleanup')
 ```
 
-### 67. A custom exception class
+### 71. A custom exception class
 
 **Skills:** class, inheritance
 
@@ -2005,7 +2277,7 @@ class MyError(Exception):
 error = MyError("something wrong")
 ```
 
-### 68. Assert every number is even
+### 72. Assert every number is even
 
 **Skills:** assert, fixed iteration, tuple and list
 
@@ -2026,7 +2298,7 @@ for i in li:
 
 # Part E — Standard library
 ## 13. `math`
-### 69. Evaluate Q = √(2CD/H)
+### 73. Evaluate Q = √(2CD/H)
 
 **Skills:** input, tokenisation, math module, data types, output
 
@@ -2067,7 +2339,7 @@ for d in items:
 print(','.join(value))
 ```
 
-### 70. Robot's distance from the origin
+### 74. Robot's distance from the origin
 
 **Skills:** input, sentinel loop, tokenisation, math module, selection, conditional iteration
 
@@ -2123,7 +2395,7 @@ print(int(round(math.sqrt(pos[1] ** 2 + pos[0] ** 2))))
 ```
 
 ## 14. `random`
-### 71. A random float (scaled)
+### 75. A random float (scaled)
 
 **Skills:** random numbers, output
 
@@ -2139,7 +2411,7 @@ import random
 print(random.uniform(10, 100))
 ```
 
-### 72. A random float between 5 and 95
+### 76. A random float between 5 and 95
 
 **Skills:** random numbers, output
 
@@ -2155,7 +2427,7 @@ import random
 print(random.uniform(5, 95))
 ```
 
-### 73. Random even number between 0 and 10
+### 77. Random even number between 0 and 10
 
 **Skills:** random numbers, list comprehension, selection, output
 
@@ -2171,7 +2443,7 @@ import random
 print(random.choice([i for i in range(0, 11) if i % 2 == 0]))
 ```
 
-### 74. Random number divisible by 5 and 7
+### 78. Random number divisible by 5 and 7
 
 **Skills:** random numbers, list comprehension, filtering
 
@@ -2187,7 +2459,7 @@ import random
 print(random.choice([i for i in range(0, 1001) if i % 5 == 0 and i % 7 == 0]))
 ```
 
-### 75. A list of 5 random numbers
+### 79. A list of 5 random numbers
 
 **Skills:** random numbers, output
 
@@ -2203,7 +2475,7 @@ import random
 print(random.sample(range(100, 201), 5))
 ```
 
-### 76. 5 random even numbers (100–200)
+### 80. 5 random even numbers (100–200)
 
 **Skills:** random numbers, list comprehension, filtering
 
@@ -2219,7 +2491,7 @@ import random
 print(random.sample([i for i in range(100, 201) if i % 2 == 0], 5))
 ```
 
-### 77. 5 random multiples of 5 and 7 (1–1000)
+### 81. 5 random multiples of 5 and 7 (1–1000)
 
 **Skills:** random numbers, list comprehension, filtering
 
@@ -2237,7 +2509,7 @@ multiples = [i for i in range(1, 1001) if i % 5 == 0 and i % 7 == 0]
 print(random.sample(multiples, 5))
 ```
 
-### 78. Random integer between 7 and 15
+### 82. Random integer between 7 and 15
 
 **Skills:** random numbers, output
 
@@ -2253,7 +2525,7 @@ import random
 print(random.randrange(7, 16))
 ```
 
-### 79. Shuffle a list
+### 83. Shuffle a list
 
 **Skills:** random numbers, tuple and list, output
 
@@ -2272,7 +2544,7 @@ print(li)
 ```
 
 ## 15. `timeit`
-### 80. Measure execution time
+### 84. Measure execution time
 
 **Skills:** time measurement, output
 
@@ -2291,7 +2563,7 @@ print(timer.timeit())
 
 
 ## 16. `datetime`
-### 81. HTTP date string
+### 85. HTTP date string
 
 **Skills:** date and time, string formatting, function
 

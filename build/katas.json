@@ -562,8 +562,33 @@
       ]
     },
     {
-      "id": "019-2-d-multiplication-array",
+      "id": "019-minimum-coins-for-an-amount",
       "n": 19,
+      "title": "Minimum coins for an amount",
+      "section": "s03",
+      "skills": [
+        "greedy",
+        "accumulator",
+        "arithmetic operators",
+        "fixed iteration"
+      ],
+      "question": "The coin denominations `50`, `20`, `10`, `5` and `1` cents can make any amount. Making change the greedy way means always taking as many of the largest denomination as possible before moving on to the next; for these denominations that also uses the fewest coins. (Not every denomination system behaves this well — with coins `1`, `3` and `4`, the amount `6` is made cheapest as `3 + 3`, but greedy takes `4 + 1 + 1`.)\n\nDefine a function `min_coins(amount)` that takes an amount in cents and returns the fewest number of coins that make it up, using the greedy strategy. Use it to print the coin count for 63, 11, 75 and 3 cents:\n\n```\n63: 5 coins\n11: 2 coins\n75: 3 coins\n3: 3 coins\n```",
+      "hints": [
+        "Walk the denominations largest-first, in the list `[50, 20, 10, 5, 1]`. For each coin, `amount // coin` is how many of that coin fit into the amount; add it to the count. The amount still to make afterwards is `amount % coin`.",
+        "Print each line with `f\"{amount}: {min_coins(amount)} coins\"`."
+      ],
+      "starter": null,
+      "files": {},
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "63: 5 coins\n11: 2 coins\n75: 3 coins\n3: 3 coins\n"
+        }
+      ]
+    },
+    {
+      "id": "020-2-d-multiplication-array",
+      "n": 20,
       "title": "2-D multiplication array",
       "section": "s03",
       "skills": [
@@ -582,8 +607,8 @@
       "tests": null
     },
     {
-      "id": "020-multiplication-table",
-      "n": 20,
+      "id": "021-multiplication-table",
+      "n": 21,
       "title": "Multiplication table",
       "section": "s03",
       "skills": [
@@ -606,8 +631,8 @@
       ]
     },
     {
-      "id": "021-count-letters-and-digits-in-a-sentence",
-      "n": 21,
+      "id": "022-count-letters-and-digits-in-a-sentence",
+      "n": 22,
       "title": "Count letters and digits in a sentence",
       "section": "s04",
       "skills": [
@@ -625,8 +650,8 @@
       "tests": null
     },
     {
-      "id": "022-count-upper-case-and-lower-case-letters",
-      "n": 22,
+      "id": "023-count-upper-case-and-lower-case-letters",
+      "n": 23,
       "title": "Count upper-case and lower-case letters",
       "section": "s04",
       "skills": [
@@ -644,8 +669,8 @@
       "tests": null
     },
     {
-      "id": "023-compute-a-aa-aaa-aaaa",
-      "n": 23,
+      "id": "024-compute-a-aa-aaa-aaaa",
+      "n": 24,
       "title": "Compute a + aa + aaa + aaaa",
       "section": "s04",
       "skills": [
@@ -663,8 +688,8 @@
       "tests": null
     },
     {
-      "id": "024-percent-encode-a-string",
-      "n": 24,
+      "id": "025-percent-encode-a-string",
+      "n": 25,
       "title": "Percent-encode a string",
       "section": "s04",
       "skills": [
@@ -688,8 +713,8 @@
       ]
     },
     {
-      "id": "025-unwrap-a-google-redirect-url",
-      "n": 25,
+      "id": "026-unwrap-a-google-redirect-url",
+      "n": 26,
       "title": "Unwrap a Google redirect URL",
       "section": "s04",
       "skills": [
@@ -713,8 +738,8 @@
       ]
     },
     {
-      "id": "026-look-and-say-sequence",
-      "n": 26,
+      "id": "027-look-and-say-sequence",
+      "n": 27,
       "title": "Look-and-say sequence",
       "section": "s04",
       "skills": [
@@ -738,8 +763,34 @@
       ]
     },
     {
-      "id": "027-count-each-word-in-a-text-file",
-      "n": 27,
+      "id": "028-luhn-algorithm",
+      "n": 28,
+      "title": "Luhn algorithm",
+      "section": "s04",
+      "skills": [
+        "data validation",
+        "accumulator",
+        "indexed iteration",
+        "arithmetic operators"
+      ],
+      "question": "The Luhn algorithm validates numbers that end in a check digit, such as credit-card numbers. Starting from the rightmost digit and moving left, every second digit is doubled; a doubled digit that exceeds 9 is reduced by subtracting 9. The number is valid when the resulting digit sum is a multiple of 10.\n\nDefine a function `luhn_valid(number)` that takes the number as a string and returns `True` when it passes the check, or `False` otherwise. Use it to validate these numbers, printing one line per number:\n\n```\n79927398713 is valid\n79927398714 is invalid\n4242424242424242 is valid\n```",
+      "hints": [
+        "Count positions from the right: as `i` runs over `range(len(number))`, the digit `i` places from the right is `number[len(number) - 1 - i]`. The digits to double are the ones where `i % 2 == 1`.",
+        "When a doubled digit exceeds 9, subtract 9 — the same as adding its two digits: 16 becomes 1 + 6 = 7.",
+        "Return the check directly as a comparison: `total % 10 == 0`."
+      ],
+      "starter": null,
+      "files": {},
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "79927398713 is valid\n79927398714 is invalid\n4242424242424242 is valid\n"
+        }
+      ]
+    },
+    {
+      "id": "029-count-each-word-in-a-text-file",
+      "n": 29,
       "title": "Count each word in a text file",
       "section": "s04",
       "skills": [
@@ -768,8 +819,8 @@
       ]
     },
     {
-      "id": "028-parse-a-quoted-csv-file-without-the-csv-module",
-      "n": 28,
+      "id": "030-parse-a-quoted-csv-file-without-the-csv-module",
+      "n": 30,
       "title": "Parse a quoted CSV file without the csv module",
       "section": "s04",
       "skills": [
@@ -799,8 +850,64 @@
       ]
     },
     {
-      "id": "029-build-a-list-of-squares-1-20",
-      "n": 29,
+      "id": "031-parse-a-fastq-sequencing-file",
+      "n": 31,
+      "title": "Parse a FASTQ sequencing file",
+      "section": "s04",
+      "skills": [
+        "file IO",
+        "indexed iteration",
+        "string methods",
+        "accumulator"
+      ],
+      "question": "A FASTQ file stores DNA sequencing reads as records of four lines: a header line starting with `@` that names the read, the sequence of bases on its own line, a line starting with `+` that this kata ignores, and a quality line as long as the sequence. (Real sequencing runs ship files with millions of records; the file here has three.)\n\nThe text file `sample.fastq.txt` is supplied with this kata and listed in its Files tab. It contains:\n\n```\n@READ1\nGATCTTGCCAAT\n+\nIIIIIHHHHFFF\n@READ2\nTTGACCTGACGATTG\n+\nIIIIIIIIIIIIII\n@READ3\nACTTATAGGC\n+\nHHHHIIIIII\n```\n\nFor each record, print the read name — the header without its leading `@` — followed by the length of the sequence and how many `G` and `C` bases it contains:\n\n```\nREAD1 12 5\nREAD2 15 7\nREAD3 10 4\n```",
+      "hints": [
+        "Read the whole file and split it into lines with `f.read().splitlines()`. The first line of a record sits at an index that is a multiple of 4, so walk the records with `for i in range(0, len(lines), 4)`: the header is `lines[i]` and the sequence is `lines[i + 1]`.",
+        "Slice the name off the header with `header[1:]`, and count the `G` and `C` bases with `sequence.count(\"G\") + sequence.count(\"C\")`."
+      ],
+      "starter": null,
+      "files": {
+        "sample.fastq.txt": "@READ1\nGATCTTGCCAAT\n+\nIIIIIHHHHFFF\n@READ2\nTTGACCTGACGATTG\n+\nIIIIIIIIIIIIII\n@READ3\nACTTATAGGC\n+\nHHHHIIIIII\n"
+      },
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "READ1 12 5\nREAD2 15 7\nREAD3 10 4\n"
+        }
+      ]
+    },
+    {
+      "id": "032-diff-two-text-files",
+      "n": 32,
+      "title": "Diff two text files",
+      "section": "s04",
+      "skills": [
+        "file IO",
+        "nested data structure",
+        "indexed iteration",
+        "conditional iteration"
+      ],
+      "question": "The diff of two text files is the list of shared, removed and added lines that turns the first file into the second. The standard way computes the longest common subsequence — the longest list of lines that appears in both files in the same order — and reports the lines around it as removed or added.\n\nThe text files `plan_v1.txt` and `plan_v2.txt` are supplied with this kata and listed in its Files tab. `plan_v1.txt` contains:\n\n```\nRise at seven\nPack the tent\nBreak camp\nRow across the lake\nCook dinner\nWatch the sunset\nSleep under the stars\n```\n\n`plan_v2.txt` contains:\n\n```\nRise at seven\nFold the tent\nBreak camp\nRow across the lake\nVisit the lighthouse\nCook dinner\nWatch the sunset\n```\n\nPrint the diff of the two files: each shared line prefixed with `= `, each removed line with `- ` and each added line with `+ `. Where both a removal and an addition keep the common subsequence as long as possible, take the addition first. The output is:\n\n```\n= Rise at seven\n+ Fold the tent\n- Pack the tent\n= Break camp\n= Row across the lake\n+ Visit the lighthouse\n= Cook dinner\n= Watch the sunset\n- Sleep under the stars\n```",
+      "hints": [
+        "Make `table` a list of `(a_count + 1)` rows, each a list of `(b_count + 1)` zeros: `table[i][j]` will hold the length of the longest common subsequence of the remaining lines `a_lines[i:]` and `b_lines[j:]`.",
+        "Fill the table bottom-up, with `i` running from `a_count - 1` down to `0` and `j` from `b_count - 1` down to `0`: matching lines give `table[i][j] = table[i + 1][j + 1] + 1`, and otherwise `table[i][j] = max(table[i + 1][j], table[i][j + 1])`.",
+        "Walk both files from the start with two indexes `i` and `j`. Matching lines are shared: emit `= `, step both. Otherwise emit whichever of the `+ ` and `- ` steps looks into the larger table cell — `table[i][j + 1]` versus `table[i + 1][j]`, ties to the `+ ` step — and step just that file. When one file runs out, emit the other file's remaining lines as `- ` or `+ `."
+      ],
+      "starter": null,
+      "files": {
+        "plan_v1.txt": "Rise at seven\nPack the tent\nBreak camp\nRow across the lake\nCook dinner\nWatch the sunset\nSleep under the stars\n",
+        "plan_v2.txt": "Rise at seven\nFold the tent\nBreak camp\nRow across the lake\nVisit the lighthouse\nCook dinner\nWatch the sunset\n"
+      },
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "= Rise at seven\n+ Fold the tent\n- Pack the tent\n= Break camp\n= Row across the lake\n+ Visit the lighthouse\n= Cook dinner\n= Watch the sunset\n- Sleep under the stars\n"
+        }
+      ]
+    },
+    {
+      "id": "033-build-a-list-of-squares-1-20",
+      "n": 33,
       "title": "Build a list of squares (1–20)",
       "section": "s05",
       "skills": [
@@ -823,8 +930,8 @@
       ]
     },
     {
-      "id": "030-first-5-elements-of-a-list",
-      "n": 30,
+      "id": "034-first-5-elements-of-a-list",
+      "n": 34,
       "title": "First 5 elements of a list",
       "section": "s05",
       "skills": [
@@ -847,8 +954,8 @@
       ]
     },
     {
-      "id": "031-last-5-elements-of-a-list",
-      "n": 31,
+      "id": "035-last-5-elements-of-a-list",
+      "n": 35,
       "title": "Last 5 elements of a list",
       "section": "s05",
       "skills": [
@@ -871,8 +978,8 @@
       ]
     },
     {
-      "id": "032-all-elements-except-the-first-5",
-      "n": 32,
+      "id": "036-all-elements-except-the-first-5",
+      "n": 36,
       "title": "All elements except the first 5",
       "section": "s05",
       "skills": [
@@ -895,8 +1002,8 @@
       ]
     },
     {
-      "id": "033-print-a-string-in-reverse",
-      "n": 33,
+      "id": "037-print-a-string-in-reverse",
+      "n": 37,
       "title": "Print a string in reverse",
       "section": "s05",
       "skills": [
@@ -913,8 +1020,8 @@
       "tests": null
     },
     {
-      "id": "034-characters-at-even-indexes",
-      "n": 34,
+      "id": "038-characters-at-even-indexes",
+      "n": 38,
       "title": "Characters at even indexes",
       "section": "s05",
       "skills": [
@@ -931,8 +1038,8 @@
       "tests": null
     },
     {
-      "id": "035-remove-duplicates-preserving-order",
-      "n": 35,
+      "id": "039-remove-duplicates-preserving-order",
+      "n": 39,
       "title": "Remove duplicates, preserving order",
       "section": "s05",
       "skills": [
@@ -955,8 +1062,8 @@
       ]
     },
     {
-      "id": "036-comma-separated-numbers-list-and-tuple",
-      "n": 36,
+      "id": "040-comma-separated-numbers-list-and-tuple",
+      "n": 40,
       "title": "Comma-separated numbers → list and tuple",
       "section": "s06",
       "skills": [
@@ -975,8 +1082,8 @@
       "tests": null
     },
     {
-      "id": "037-tuple-of-squares-1-20",
-      "n": 37,
+      "id": "041-tuple-of-squares-1-20",
+      "n": 41,
       "title": "Tuple of squares (1–20)",
       "section": "s06",
       "skills": [
@@ -999,8 +1106,8 @@
       ]
     },
     {
-      "id": "038-print-the-two-halves-of-a-tuple",
-      "n": 38,
+      "id": "042-print-the-two-halves-of-a-tuple",
+      "n": 42,
       "title": "Print the two halves of a tuple",
       "section": "s06",
       "skills": [
@@ -1022,8 +1129,8 @@
       ]
     },
     {
-      "id": "039-even-values-of-a-tuple-as-a-new-tuple",
-      "n": 39,
+      "id": "043-even-values-of-a-tuple-as-a-new-tuple",
+      "n": 43,
       "title": "Even values of a tuple as a new tuple",
       "section": "s06",
       "skills": [
@@ -1046,8 +1153,8 @@
       ]
     },
     {
-      "id": "040-dictionary-of-squares-i-i2",
-      "n": 40,
+      "id": "044-dictionary-of-squares-i-i2",
+      "n": 44,
       "title": "Dictionary of squares {i: i²}",
       "section": "s07",
       "skills": [
@@ -1066,8 +1173,8 @@
       "tests": null
     },
     {
-      "id": "041-dictionary-of-squares-1-3",
-      "n": 41,
+      "id": "045-dictionary-of-squares-1-3",
+      "n": 45,
       "title": "Dictionary of squares, 1–3",
       "section": "s07",
       "skills": [
@@ -1090,8 +1197,8 @@
       ]
     },
     {
-      "id": "042-dictionary-of-squares-1-20",
-      "n": 42,
+      "id": "046-dictionary-of-squares-1-20",
+      "n": 46,
       "title": "Dictionary of squares, 1–20",
       "section": "s07",
       "skills": [
@@ -1114,8 +1221,8 @@
       ]
     },
     {
-      "id": "043-dictionary-of-squares-print-the-values-only",
-      "n": 43,
+      "id": "047-dictionary-of-squares-print-the-values-only",
+      "n": 47,
       "title": "Dictionary of squares — print the values only",
       "section": "s07",
       "skills": [
@@ -1138,8 +1245,8 @@
       ]
     },
     {
-      "id": "044-dictionary-of-squares-print-the-keys-only",
-      "n": 44,
+      "id": "048-dictionary-of-squares-print-the-keys-only",
+      "n": 48,
       "title": "Dictionary of squares — print the keys only",
       "section": "s07",
       "skills": [
@@ -1162,8 +1269,8 @@
       ]
     },
     {
-      "id": "045-count-each-character-in-a-string",
-      "n": 45,
+      "id": "049-count-each-character-in-a-string",
+      "n": 49,
       "title": "Count each character in a string",
       "section": "s07",
       "skills": [
@@ -1181,8 +1288,8 @@
       "tests": null
     },
     {
-      "id": "046-square-each-odd-number-in-a-list",
-      "n": 46,
+      "id": "050-square-each-odd-number-in-a-list",
+      "n": 50,
       "title": "\"Square\" each odd number in a list",
       "section": "s08",
       "skills": [
@@ -1201,8 +1308,8 @@
       "tests": null
     },
     {
-      "id": "047-remove-even-numbers-from-a-list",
-      "n": 47,
+      "id": "051-remove-even-numbers-from-a-list",
+      "n": 51,
       "title": "Remove even numbers from a list",
       "section": "s08",
       "skills": [
@@ -1224,8 +1331,8 @@
       ]
     },
     {
-      "id": "048-remove-numbers-divisible-by-5-and-7",
-      "n": 48,
+      "id": "052-remove-numbers-divisible-by-5-and-7",
+      "n": 52,
       "title": "Remove numbers divisible by 5 and 7",
       "section": "s08",
       "skills": [
@@ -1248,8 +1355,8 @@
       ]
     },
     {
-      "id": "049-remove-all-occurrences-of-a-value",
-      "n": 49,
+      "id": "053-remove-all-occurrences-of-a-value",
+      "n": 53,
       "title": "Remove all occurrences of a value",
       "section": "s08",
       "skills": [
@@ -1271,8 +1378,8 @@
       ]
     },
     {
-      "id": "050-drop-the-even-indexed-elements",
-      "n": 50,
+      "id": "054-drop-the-even-indexed-elements",
+      "n": 54,
       "title": "Drop the even-indexed elements",
       "section": "s08",
       "skills": [
@@ -1294,8 +1401,8 @@
       ]
     },
     {
-      "id": "051-drop-elements-at-given-indexes",
-      "n": 51,
+      "id": "055-drop-elements-at-given-indexes",
+      "n": 55,
       "title": "Drop elements at given indexes",
       "section": "s08",
       "skills": [
@@ -1317,8 +1424,8 @@
       ]
     },
     {
-      "id": "052-factorial",
-      "n": 52,
+      "id": "056-factorial",
+      "n": 56,
       "title": "Factorial",
       "section": "s09",
       "skills": [
@@ -1335,8 +1442,8 @@
       "tests": null
     },
     {
-      "id": "053-f-n-f-n-1-100",
-      "n": 53,
+      "id": "057-f-n-f-n-1-100",
+      "n": 57,
       "title": "f(n) = f(n−1) + 100",
       "section": "s09",
       "skills": [
@@ -1353,8 +1460,8 @@
       "tests": null
     },
     {
-      "id": "054-fibonacci-number-f-n",
-      "n": 54,
+      "id": "058-fibonacci-number-f-n",
+      "n": 58,
       "title": "Fibonacci number f(n)",
       "section": "s09",
       "skills": [
@@ -1371,8 +1478,8 @@
       "tests": null
     },
     {
-      "id": "055-fibonacci-sequence-as-a-comma-separated-string",
-      "n": 55,
+      "id": "059-fibonacci-sequence-as-a-comma-separated-string",
+      "n": 59,
       "title": "Fibonacci sequence as a comma-separated string",
       "section": "s09",
       "skills": [
@@ -1392,8 +1499,8 @@
       "tests": null
     },
     {
-      "id": "056-a-string-handling-class",
-      "n": 56,
+      "id": "060-a-string-handling-class",
+      "n": 60,
       "title": "A string-handling class",
       "section": "s10",
       "skills": [
@@ -1411,8 +1518,8 @@
       "tests": null
     },
     {
-      "id": "057-class-attribute-vs-instance-attribute",
-      "n": 57,
+      "id": "061-class-attribute-vs-instance-attribute",
+      "n": 61,
       "title": "Class attribute vs instance attribute",
       "section": "s10",
       "skills": [
@@ -1434,8 +1541,8 @@
       ]
     },
     {
-      "id": "058-circle-with-an-area-method",
-      "n": 58,
+      "id": "062-circle-with-an-area-method",
+      "n": 62,
       "title": "Circle with an area method",
       "section": "s10",
       "skills": [
@@ -1457,8 +1564,8 @@
       ]
     },
     {
-      "id": "059-rectangle-with-an-area-method",
-      "n": 59,
+      "id": "063-rectangle-with-an-area-method",
+      "n": 63,
       "title": "Rectangle with an area method",
       "section": "s10",
       "skills": [
@@ -1480,8 +1587,8 @@
       ]
     },
     {
-      "id": "060-caesar-cipher-class",
-      "n": 60,
+      "id": "064-caesar-cipher-class",
+      "n": 64,
       "title": "Caesar cipher class",
       "section": "s10",
       "skills": [
@@ -1504,8 +1611,8 @@
       ]
     },
     {
-      "id": "061-american-and-its-subclass-newyorker",
-      "n": 61,
+      "id": "065-american-and-its-subclass-newyorker",
+      "n": 65,
       "title": "American and its subclass NewYorker",
       "section": "s11",
       "skills": [
@@ -1521,8 +1628,8 @@
       "tests": null
     },
     {
-      "id": "062-shape-and-square-overriding-area",
-      "n": 62,
+      "id": "066-shape-and-square-overriding-area",
+      "n": 66,
       "title": "Shape and Square: overriding `area()`",
       "section": "s11",
       "skills": [
@@ -1545,8 +1652,8 @@
       ]
     },
     {
-      "id": "063-person-male-female-polymorphic-get-gender",
-      "n": 63,
+      "id": "067-person-male-female-polymorphic-get-gender",
+      "n": 67,
       "title": "Person, Male, Female — polymorphic `get_gender()`",
       "section": "s11",
       "skills": [
@@ -1569,8 +1676,8 @@
       ]
     },
     {
-      "id": "064-a-class-with-a-static-method",
-      "n": 64,
+      "id": "068-a-class-with-a-static-method",
+      "n": 68,
       "title": "A class with a static method",
       "section": "s11",
       "skills": [
@@ -1592,8 +1699,8 @@
       ]
     },
     {
-      "id": "065-raise-a-runtimeerror",
-      "n": 65,
+      "id": "069-raise-a-runtimeerror",
+      "n": 69,
       "title": "Raise a RuntimeError",
       "section": "s12",
       "skills": [
@@ -1608,8 +1715,8 @@
       "tests": null
     },
     {
-      "id": "066-catch-a-division-by-zero",
-      "n": 66,
+      "id": "070-catch-a-division-by-zero",
+      "n": 70,
       "title": "Catch a division by zero",
       "section": "s12",
       "skills": [
@@ -1631,8 +1738,8 @@
       ]
     },
     {
-      "id": "067-a-custom-exception-class",
-      "n": 67,
+      "id": "071-a-custom-exception-class",
+      "n": 71,
       "title": "A custom exception class",
       "section": "s12",
       "skills": [
@@ -1648,8 +1755,8 @@
       "tests": null
     },
     {
-      "id": "068-assert-every-number-is-even",
-      "n": 68,
+      "id": "072-assert-every-number-is-even",
+      "n": 72,
       "title": "Assert every number is even",
       "section": "s12",
       "skills": [
@@ -1666,8 +1773,8 @@
       "tests": null
     },
     {
-      "id": "069-evaluate-q-2cd-h",
-      "n": 69,
+      "id": "073-evaluate-q-2cd-h",
+      "n": 73,
       "title": "Evaluate Q = √(2CD/H)",
       "section": "s13",
       "skills": [
@@ -1686,8 +1793,8 @@
       "tests": null
     },
     {
-      "id": "070-robots-distance-from-the-origin",
-      "n": 70,
+      "id": "074-robots-distance-from-the-origin",
+      "n": 74,
       "title": "Robot's distance from the origin",
       "section": "s13",
       "skills": [
@@ -1707,8 +1814,8 @@
       "tests": null
     },
     {
-      "id": "071-a-random-float-scaled",
-      "n": 71,
+      "id": "075-a-random-float-scaled",
+      "n": 75,
       "title": "A random float (scaled)",
       "section": "s14",
       "skills": [
@@ -1724,8 +1831,8 @@
       "tests": null
     },
     {
-      "id": "072-a-random-float-between-5-and-95",
-      "n": 72,
+      "id": "076-a-random-float-between-5-and-95",
+      "n": 76,
       "title": "A random float between 5 and 95",
       "section": "s14",
       "skills": [
@@ -1741,8 +1848,8 @@
       "tests": null
     },
     {
-      "id": "073-random-even-number-between-0-and-10",
-      "n": 73,
+      "id": "077-random-even-number-between-0-and-10",
+      "n": 77,
       "title": "Random even number between 0 and 10",
       "section": "s14",
       "skills": [
@@ -1760,8 +1867,8 @@
       "tests": null
     },
     {
-      "id": "074-random-number-divisible-by-5-and-7",
-      "n": 74,
+      "id": "078-random-number-divisible-by-5-and-7",
+      "n": 78,
       "title": "Random number divisible by 5 and 7",
       "section": "s14",
       "skills": [
@@ -1778,8 +1885,8 @@
       "tests": null
     },
     {
-      "id": "075-a-list-of-5-random-numbers",
-      "n": 75,
+      "id": "079-a-list-of-5-random-numbers",
+      "n": 79,
       "title": "A list of 5 random numbers",
       "section": "s14",
       "skills": [
@@ -1795,8 +1902,8 @@
       "tests": null
     },
     {
-      "id": "076-5-random-even-numbers-100-200",
-      "n": 76,
+      "id": "080-5-random-even-numbers-100-200",
+      "n": 80,
       "title": "5 random even numbers (100–200)",
       "section": "s14",
       "skills": [
@@ -1813,8 +1920,8 @@
       "tests": null
     },
     {
-      "id": "077-5-random-multiples-of-5-and-7-1-1000",
-      "n": 77,
+      "id": "081-5-random-multiples-of-5-and-7-1-1000",
+      "n": 81,
       "title": "5 random multiples of 5 and 7 (1–1000)",
       "section": "s14",
       "skills": [
@@ -1831,8 +1938,8 @@
       "tests": null
     },
     {
-      "id": "078-random-integer-between-7-and-15",
-      "n": 78,
+      "id": "082-random-integer-between-7-and-15",
+      "n": 82,
       "title": "Random integer between 7 and 15",
       "section": "s14",
       "skills": [
@@ -1848,8 +1955,8 @@
       "tests": null
     },
     {
-      "id": "079-shuffle-a-list",
-      "n": 79,
+      "id": "083-shuffle-a-list",
+      "n": 83,
       "title": "Shuffle a list",
       "section": "s14",
       "skills": [
@@ -1866,8 +1973,8 @@
       "tests": null
     },
     {
-      "id": "080-measure-execution-time",
-      "n": 80,
+      "id": "084-measure-execution-time",
+      "n": 84,
       "title": "Measure execution time",
       "section": "s15",
       "skills": [
@@ -1883,8 +1990,8 @@
       "tests": null
     },
     {
-      "id": "081-http-date-string",
-      "n": 81,
+      "id": "085-http-date-string",
+      "n": 85,
       "title": "HTTP date string",
       "section": "s16",
       "skills": [
@@ -1906,5 +2013,5 @@
       ]
     }
   ],
-  "digest": "fec770549367402e"
+  "digest": "8ddebe46f66e9baa"
 }
