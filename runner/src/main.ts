@@ -952,7 +952,7 @@ if (loadedCorpus.update) showCorpusBanner(loadedCorpus.update)
 // ── sidebar tabs + hamburger ─────────────────────────────────────────────────
 
 type SideMode = 'files' | 'katas'
-let sideMode: SideMode = localStorage.getItem('kata.sideMode') === 'katas' ? 'katas' : 'files'
+let sideMode: SideMode = localStorage.getItem('kata.sideMode') === 'files' ? 'files' : 'katas'
 
 function applySideMode(mode: SideMode): void {
   localStorage.setItem('kata.sideMode', mode)

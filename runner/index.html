@@ -34,13 +34,13 @@
         <div class="rail-label" id="left-rail-label">Kata browser</div>
         <div class="side-head">
           <span class="side-tabs">
-            <button id="tab-katas" class="side-tab" type="button">Katas</button>
-            <button id="tab-files" class="side-tab active" type="button">Files</button>
+            <button id="tab-katas" class="side-tab active" type="button">Katas</button>
+            <button id="tab-files" class="side-tab" type="button">Files</button>
           </span>
-          <span class="side-actions" id="kata-actions" hidden>
+          <span class="side-actions" id="kata-actions">
             <button id="btn-reset" class="danger" title="Reset all kata progress — verified ticks, saved code and counters">Reset</button>
           </span>
-          <span class="side-actions" id="file-actions">
+          <span class="side-actions" id="file-actions" hidden>
             <button id="btn-upload" class="side-action" title="Upload text files from this computer">
               <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 3 3.5 7.5 5 9l2-2v6h2V7l2 2 1.5-1.5L8 3Z" fill="currentColor"/></svg>
             </button>
@@ -49,12 +49,12 @@
             </button>
           </span>
         </div>
-        <div id="kata-view" hidden>
+        <div id="kata-view">
           <div id="kata-summary"></div>
           <ul id="kata-list"></ul>
           <div class="side-foot">pick a kata to work on it</div>
         </div>
-        <div id="file-view">
+        <div id="file-view" hidden>
         <div id="new-file-row">
           <input id="new-file-name" placeholder="new file, e.g. data.csv" spellcheck="false" aria-label="New file name" />
           <button id="btn-create" title="Create file">+</button>
