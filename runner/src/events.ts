@@ -59,6 +59,7 @@ export interface EventPayloads {
   'kata.leave': { kataId: string }
   'kata.hint_toggle': { kataId: string; index: number; open: boolean }
   'kata.reset_all': Record<string, never>
+  'kata.reset': { kataId: string }
   'corpus.update': {
     action: 'shown' | 'refreshed' | 'kept'
     added: number
@@ -109,7 +110,7 @@ export interface EventPayloads {
 
   'verify.start': { runId: number; kataId: string; testCount: number }
   'verify.test_finish': { runId: number; index: number; pass: boolean; durationMs: number }
-  'verify.finish': { runId: number; pass: boolean; testCount: number }
+  'verify.finish': { runId: number; pass: boolean; testCount: number; timeSpentMs?: number }
 
   'console.input': {
     runId: number | null

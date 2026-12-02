@@ -14,8 +14,10 @@ import { FileStore, extOf } from './files'
 import { makeZip } from './zip'
 import {
   activeKataId,
+  addKataTime,
   bumpTries,
   dismissCorpusUpdate,
+  getKataTime,
   getKatas,
   getParts,
   getSections,
@@ -27,6 +29,7 @@ import {
   loadWorkspace,
   markVerified,
   refreshCorpus,
+  resetKata,
   resetWorkspaces,
   saveHintState,
   saveWorkspace,
@@ -96,6 +99,7 @@ const kataView = document.querySelector('#kata-view') as HTMLElement
 const kataList = document.querySelector('#kata-list') as HTMLElement
 const kataSummary = document.querySelector('#kata-summary') as HTMLElement
 const btnKatapane = document.querySelector('#btn-katapane') as HTMLButtonElement
+const btnKataReset = document.querySelector('#btn-kata-reset') as HTMLButtonElement
 const kataPaneEmpty = document.querySelector('#kata-pane-empty') as HTMLElement
 const kataPaneBody = document.querySelector('#kata-pane-body') as HTMLElement
 const kataPaneTitle = document.querySelector('#kata-pane-title') as HTMLElement
@@ -239,8 +243,60 @@ let currentContext: ContextId = booted.id
 storeContext(currentContext)
 
 function captureCurrentContext(): void {
+  flushKataTime()
   fileStore.flush()
   saveWorkspace(currentContext, fileStore.all(), fileStore.activeName())
+}
+
+// ── time spent per kata ──────────────────────────────────────────────────────
+// Accrues wall time to the live kata while it can be considered "spent on
+// the kata": tab visible and the learner active within the last minute
+// (typing, clicking). Checked on a coarse tick so an idle gap or a tab hidden
+// mid-span simply ends the counted span; pending time is committed to
+// AttemptState.timeMs every ~30s and whenever the context is captured
+// (switches, tab hide, unload) — pending always belongs to currentContext,
+// because every context change captures (and thus flushes) first.
+const KATA_TIME_TICK_MS = 5000
+const KATA_TIME_FLUSH_TICKS = 6 // ~30 s between commits
+const KATA_TIME_IDLE_MS = 60_000
+
+let lastUserActivityAt = Date.now()
+let kataTimeSince = Date.now()
+let kataTimePending = 0
+let kataTimeTicks = 0
+
+function accrueKataTime(): void {
+  const now = Date.now()
+  if (
+    currentContext !== 'global' &&
+    document.visibilityState === 'visible' &&
+    now - lastUserActivityAt < KATA_TIME_IDLE_MS
+  ) {
+    kataTimePending += now - kataTimeSince
+  }
+  kataTimeSince = now
+  if (++kataTimeTicks % KATA_TIME_FLUSH_TICKS === 0) flushKataTime()
+}
+
+function flushKataTime(): void {
+  if (currentContext !== 'global' && kataTimePending > 0) {
+    addKataTime(currentContext, kataTimePending)
+  }
+  kataTimePending = 0
+  kataTimeSince = Date.now()
+}
+
+setInterval(accrueKataTime, KATA_TIME_TICK_MS)
+
+/** Compact human duration for the verify-pass feedback line. */
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.round(ms / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`
+  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+  return `${seconds}s`
 }
 
 function switchContext(next: ContextId): void {
@@ -686,10 +742,18 @@ function handleVerifyFinished(msg: Extract<FromWorker, { type: 'run-finished' }>
     return
   }
   verifying = null
-  bus.emit('verify.finish', { runId: msg.runId, pass, testCount: state.tests.length })
+  // commit the time accrued so far, so the counter reflects this attempt
+  if (pass && currentContext !== 'global') flushKataTime()
+  const spentMs = pass && currentContext !== 'global' ? getKataTime(currentContext) : 0
+  bus.emit('verify.finish', {
+    runId: msg.runId,
+    pass,
+    testCount: state.tests.length,
+    ...(spentMs > 0 ? { timeSpentMs: spentMs } : {}),
+  })
   if (pass) {
     if (currentContext !== 'global') markVerified(currentContext, true)
-    // baseline for the verified attempt (telemetry: per-kata snapshot)
+    // baseline snapshot of the verified attempt (telemetry: per-kata state)
     bus.emit('editor.snapshot', {
       trigger: 'verify-pass',
       kataId: currentContext === 'global' ? null : currentContext,
@@ -697,6 +761,9 @@ function handleVerifyFinished(msg: Extract<FromWorker, { type: 'run-finished' }>
       lines: editor.state.doc.lines,
     })
     consolePane.write('✓ Verified — output matches.\n', 'success')
+    if (spentMs > 0) {
+      consolePane.write(`⏱ Time spent on this kata: ${formatDuration(spentMs)}\n`, 'status')
+    }
     renderKataList()
     renderKataPane()
   } else if (msg.interrupted) {
@@ -1169,6 +1236,35 @@ tabFiles.addEventListener('click', () => {
   applySideMode('files')
 })
 
+// ── reset this kata ──────────────────────────────────────────────────────────
+// Quiet danger button at the bottom of the kata info pane: wipes ONE kata's
+// progress (verified tick, saved code, time spent) and swaps the editor to a
+// fresh workspace (shipped files re-seeded). The live context stays this
+// kata, so the learner can immediately start over.
+btnKataReset.addEventListener('click', () => {
+  if (currentContext === 'global') return
+  const kata = kataById(currentContext)
+  if (!kata) return
+  const confirmed = confirm(
+    `Reset progress on “${kata.n}. ${kata.title}”?\n\n` +
+      'The verified tick, saved code and time spent on this kata are deleted. ' +
+      'Your other katas and your own files are kept. This cannot be undone.',
+  )
+  if (!confirmed) return
+  // pending time belongs to this kata and dies with it — don't commit it
+  kataTimePending = 0
+  kataTimeSince = Date.now()
+  bus.emit('kata.reset', { kataId: kata.id })
+  resetKata(kata.id)
+  const fresh = loadWorkspace(kata.id)
+  replaceAllReason = 'reset'
+  fileStore.replaceAll(fresh.files, fresh.activeFile)
+  saveWorkspace(kata.id, fileStore.all(), fileStore.activeName())
+  renderKataList()
+  renderKataPane()
+  setButtons()
+})
+
 function showFileHint(message: string): void {
   fileHint.textContent = message
   fileHint.hidden = false
@@ -1439,9 +1535,16 @@ window.addEventListener('blur', () => {
 })
 
 // Raw activity feed: keeps the idle heartbeat honest for input that produces
-// no telemetry event of its own (typing not yet flushed, scrolling, clicks).
-window.addEventListener('keydown', () => bus.touch(), { passive: true })
-window.addEventListener('pointerdown', () => bus.touch(), { passive: true })
+// no telemetry event of its own (typing not yet flushed, scrolling, clicks),
+// and drives the per-kata time accrual's active/idle gate.
+window.addEventListener('keydown', () => {
+  lastUserActivityAt = Date.now()
+  bus.touch()
+}, { passive: true })
+window.addEventListener('pointerdown', () => {
+  lastUserActivityAt = Date.now()
+  bus.touch()
+}, { passive: true })
 
 // wiring complete — the session is live
 bus.emit('session.start', {})

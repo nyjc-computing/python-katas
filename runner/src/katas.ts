@@ -73,6 +73,10 @@ export interface AttemptState {
   verified: boolean
   /** Every Run counts one; Verify counts one per click. Not reported yet. */
   tries: number
+  /** Accumulated active time on this kata in ms — wall time while the kata
+   * is the live context, the tab is visible, and the learner was active
+   * within the last minute. Optional: stored state predating it. */
+  timeMs?: number
 }
 
 export interface Workspace {
@@ -145,13 +149,45 @@ function readAttemptsRaw(): Record<string, AttemptState & { code?: string }> {
 function readAttempts(): Record<string, AttemptState> {
   const out: Record<string, AttemptState> = {}
   for (const [id, entry] of Object.entries(readAttemptsRaw())) {
-    out[id] = { verified: !!entry.verified, tries: entry.tries ?? 0 }
+    const state: AttemptState = { verified: !!entry.verified, tries: entry.tries ?? 0 }
+    // preserve (rather than default) so time survives migration round-trips
+    if (typeof entry.timeMs === 'number' && entry.timeMs > 0) state.timeMs = entry.timeMs
+    out[id] = state
   }
   return out
 }
 
 function writeAttempts(attempts: Record<string, AttemptState>): void {
   writeJSON(ATTEMPTS_KEY, attempts)
+}
+
+/** Accumulate active time on a kata (see {@link AttemptState.timeMs}). */
+export function addKataTime(id: string, ms: number): void {
+  if (!(ms > 0)) return
+  const attempts = readAttempts()
+  const prev = attempts[id] ?? { verified: false, tries: 0 }
+  attempts[id] = { ...prev, timeMs: (prev.timeMs ?? 0) + ms }
+  writeAttempts(attempts)
+}
+
+export function getKataTime(id: string): number {
+  return readAttempts()[id]?.timeMs ?? 0
+}
+
+/** Forget ONE kata's progress — attempt state (verified tick, tries, time)
+ * and its saved codebase. The learner's other katas and own files stay; the
+ * kata's shipped files are re-seeded on the next loadWorkspace. */
+export function resetKata(id: string): void {
+  const attempts = readAttempts()
+  if (id in attempts) {
+    delete attempts[id]
+    writeAttempts(attempts)
+  }
+  const workspaces = readWorkspaces()
+  if (id in workspaces) {
+    delete workspaces[id]
+    writeJSON(WORKSPACES_KEY, workspaces)
+  }
 }
 
 function readWorkspaces(): Record<string, Workspace> {

@@ -966,3 +966,23 @@ button:disabled {
   font-weight: 600;
   color: var(--accent);
 }
+
+/* Per-kata reset: quiet danger button at the bottom of the kata info pane */
+#btn-kata-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  padding: 3px 9px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+#btn-kata-reset:hover {
+  background: color-mix(in srgb, #dc2626 8%, transparent);
+  border-color: #dc2626;
+}
