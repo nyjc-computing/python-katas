@@ -90,7 +90,25 @@ const CONTEXT_KEY = 'kata.context'
 
 const BUNDLED = raw as KataCorpus
 
-const titleSlug = (id: string): string => id.replace(/^\d+-/, '')
+/** Title-slug identity (`square-of-a-number`): ids renumber as the corpus
+ * evolves, slugs don't — the key for cross-refresh migration and telemetry. */
+export const kataSlug = (id: string): string => id.replace(/^\d+-/, '')
+
+/** localStorage.setItem that survives QuotaExceededError: a full quota must
+ * not break the interaction mid-flight — the write is dropped and a later
+ * successful persist supersedes it. Returns whether it landed. */
+function writeLocal(key: string, value: string): boolean {
+  try {
+    localStorage.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function writeJSON(key: string, value: unknown): boolean {
+  return writeLocal(key, JSON.stringify(value))
+}
 
 function readStoredCorpus(): KataCorpus | null {
   try {
@@ -133,7 +151,7 @@ function readAttempts(): Record<string, AttemptState> {
 }
 
 function writeAttempts(attempts: Record<string, AttemptState>): void {
-  localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts))
+  writeJSON(ATTEMPTS_KEY, attempts)
 }
 
 function readWorkspaces(): Record<string, Workspace> {
@@ -175,7 +193,7 @@ export function loadWorkspace(id: string): Workspace {
 export function saveWorkspace(id: string, files: Record<string, string>, activeFile: string): void {
   const workspaces = readWorkspaces()
   workspaces[id] = { files, activeFile }
-  localStorage.setItem(WORKSPACES_KEY, JSON.stringify(workspaces))
+  writeJSON(WORKSPACES_KEY, workspaces)
 }
 
 /** Forget every kata's saved codebase. The learner's own files ('global') are
@@ -186,7 +204,7 @@ export function resetWorkspaces(): void {
     localStorage.removeItem(WORKSPACES_KEY)
     return
   }
-  localStorage.setItem(WORKSPACES_KEY, JSON.stringify({ global: mine }))
+  writeJSON(WORKSPACES_KEY, { global: mine })
 }
 
 export function loadHintState(id: string): boolean[] {
@@ -201,7 +219,7 @@ export function loadHintState(id: string): boolean[] {
 export function saveHintState(id: string, expanded: boolean[]): void {
   const all = JSON.parse(localStorage.getItem(HINTS_KEY) ?? '{}') as Record<string, boolean[]>
   all[id] = expanded
-  localStorage.setItem(HINTS_KEY, JSON.stringify(all))
+  writeJSON(HINTS_KEY, all)
 }
 
 export interface CorpusUpdate {
@@ -215,7 +233,7 @@ export interface CorpusUpdate {
 function diffCorpora(stored: KataCorpus, bundled: KataCorpus): CorpusUpdate {
   const index = (corpus: KataCorpus): Map<string, Kata> => {
     const map = new Map<string, Kata>()
-    for (const kata of corpus.katas) map.set(titleSlug(kata.id), kata)
+    for (const kata of corpus.katas) map.set(kataSlug(kata.id), kata)
     return map
   }
   const storedBySlug = index(stored)
@@ -246,8 +264,8 @@ let current: KataCorpus = BUNDLED
 export function loadCorpus(): LoadedCorpus {
   const stored = readStoredCorpus()
   if (!stored) {
-    localStorage.setItem(CORPUS_KEY, JSON.stringify(BUNDLED))
-    localStorage.setItem(SEEN_KEY, BUNDLED.digest)
+    writeJSON(CORPUS_KEY, BUNDLED)
+    writeLocal(SEEN_KEY, BUNDLED.digest)
     current = BUNDLED
     return { corpus: BUNDLED, update: null }
   }
@@ -258,36 +276,52 @@ export function loadCorpus(): LoadedCorpus {
 }
 
 /** Accept the update: re-snapshot to the bundled corpus and migrate attempt
- * state (verified flags, code, tries) and the active kata across renumbered
- * ids by title slug. Returns the migrated active kata id, if any. */
+ * state (verified flags, code, tries), hint open/close state, and the active
+ * kata across renumbered ids by title slug. Returns the migrated active kata
+ * id, if any. */
 export function refreshCorpus(): string | null {
-  const bySlug = new Map(BUNDLED.katas.map((k) => [titleSlug(k.id), k.id]))
+  const bySlug = new Map(BUNDLED.katas.map((k) => [kataSlug(k.id), k.id]))
   const migrated: Record<string, AttemptState> = {}
   for (const [id, state] of Object.entries(readAttempts())) {
-    const target = bySlug.get(titleSlug(id))
+    const target = bySlug.get(kataSlug(id))
     if (target) migrated[target] = state
   }
   writeAttempts(migrated)
   const workspaces = readWorkspaces()
   const migratedWorkspaces: Record<string, Workspace> = {}
   for (const [id, workspace] of Object.entries(workspaces)) {
-    const target = id === 'global' ? 'global' : bySlug.get(titleSlug(id))
+    const target = id === 'global' ? 'global' : bySlug.get(kataSlug(id))
     if (target) migratedWorkspaces[target] = workspace
   }
-  localStorage.setItem(WORKSPACES_KEY, JSON.stringify(migratedWorkspaces))
-  localStorage.setItem(CORPUS_KEY, JSON.stringify(BUNDLED))
-  localStorage.setItem(SEEN_KEY, BUNDLED.digest)
+  writeJSON(WORKSPACES_KEY, migratedWorkspaces)
+  // hint open/close state is keyed by kata id too — it used to be dropped on
+  // refresh, reopening every hint the learner had expanded
+  let hints: Record<string, boolean[]> = {}
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HINTS_KEY) ?? '{}') as Record<string, boolean[]>
+    if (parsed && typeof parsed === 'object') hints = parsed
+  } catch {
+    /* unreadable: nothing to migrate */
+  }
+  const migratedHints: Record<string, boolean[]> = {}
+  for (const [id, state] of Object.entries(hints)) {
+    const target = bySlug.get(kataSlug(id))
+    if (target) migratedHints[target] = state
+  }
+  writeJSON(HINTS_KEY, migratedHints)
+  writeJSON(CORPUS_KEY, BUNDLED)
+  writeLocal(SEEN_KEY, BUNDLED.digest)
   current = BUNDLED
   const active = localStorage.getItem(ACTIVE_KEY)
   if (!active) return null
-  const migratedActive = bySlug.get(titleSlug(active)) ?? null
+  const migratedActive = bySlug.get(kataSlug(active)) ?? null
   setActiveKata(migratedActive)
   return migratedActive
 }
 
 /** Keep the current snapshot; stop nagging about this digest. */
 export function dismissCorpusUpdate(): void {
-  localStorage.setItem(SEEN_KEY, BUNDLED.digest)
+  writeLocal(SEEN_KEY, BUNDLED.digest)
 }
 
 export function activeKataId(): string | null {
@@ -296,7 +330,7 @@ export function activeKataId(): string | null {
 
 export function setActiveKata(id: string | null): void {
   if (id === null) localStorage.removeItem(ACTIVE_KEY)
-  else localStorage.setItem(ACTIVE_KEY, id)
+  else writeLocal(ACTIVE_KEY, id)
 }
 
 /** The codebase that was live when the page last closed: 'global' (the
@@ -308,7 +342,7 @@ export function storedContext(): string | null {
 }
 
 export function storeContext(id: 'global' | string): void {
-  localStorage.setItem(CONTEXT_KEY, id)
+  writeLocal(CONTEXT_KEY, id)
 }
 
 export function getKatas(): Kata[] {

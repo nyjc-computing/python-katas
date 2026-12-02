@@ -20,8 +20,18 @@ export interface Diagnostic {
   message: string
 }
 
+/** A failed run's error as structured data (before it was flattened into
+ * traceback text): exception type, message, and the 1-based line/column of
+ * the user's own frame when Python reports one. */
+export interface StructuredError {
+  type: string
+  message: string
+  line?: number
+  col?: number
+}
+
 export type ToWorker =
-  | { type: 'run'; code: string; files: Record<string, string>; prefeed?: string }
+  | { type: 'run'; runId: number; code: string; files: Record<string, string>; prefeed?: string }
   | { type: 'analyze'; code: string; version: number }
   | { type: 'complete'; code: string; line: number; col: number; version: number }
   | { type: 'hover'; code: string; line: number; col: number; version: number }
@@ -38,7 +48,23 @@ export type FromWorker =
   | { type: 'stdout'; bytes: ArrayBufferLike }
   | { type: 'stderr'; bytes: ArrayBufferLike }
   | { type: 'input-request' }
-  | { type: 'run-finished'; exitCode: number; interrupted: boolean; restart?: boolean }
+  | {
+      type: 'run-finished'
+      /** Echo of the run request's id — main keys telemetry and state on it. */
+      runId: number
+      exitCode: number
+      interrupted: boolean
+      restart?: boolean
+      /** Wall time of the whole run inside the worker, including any
+       * interpreter load the run had to wait for. */
+      durationMs: number
+      stdoutBytes: number
+      stderrBytes: number
+      /** Lines of stdin consumed (prefed + interactive). */
+      stdinLineCount: number
+      /** Present only when the run failed with an error and was not stopped. */
+      error?: StructuredError
+    }
   | { type: 'analysis'; version: number; diagnostics: Diagnostic[] }
   | { type: 'completions'; version: number; items: string[] }
   | { type: 'hover-info'; version: number; text: string | null }

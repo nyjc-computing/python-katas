@@ -1,5 +1,13 @@
 import './style.css'
-import { createEditor, setIndentWidth, setLanguage } from './editor'
+import {
+  createEditor,
+  dispatchProgrammatic,
+  setIndentWidth,
+  setLanguage,
+  type ProgrammaticKind,
+} from './editor'
+import { editTracker, flushEditTracker } from './edit-tracker'
+import { EventBus, type HotkeyScope, type RunSource, type StopSource } from './events'
 import { Console } from './console'
 import { FileStore, extOf } from './files'
 import { makeZip } from './zip'
@@ -12,6 +20,7 @@ import {
   getSections,
   isVerified,
   kataById,
+  kataSlug,
   loadCorpus,
   loadHintState,
   loadWorkspace,
@@ -46,6 +55,12 @@ import {
   UPDATE_CHECK_DELAY_MS,
   UPDATE_CHECK_INTERVAL_MS,
 } from './limits'
+
+// Each build stamps an id into index.html (see injectBuildId in vite.config.ts);
+// declared early because the telemetry context provider reads it on every
+// event, including those fired during boot wiring.
+declare const __BUILD_ID__: string
+const BUILD_ID: string = __BUILD_ID__
 
 // ── DOM ──────────────────────────────────────────────────────────────────────
 const app = document.querySelector('#app') as HTMLElement
@@ -98,6 +113,14 @@ const decoder = new TextDecoder()
 
 let stdinHeader: Int32Array | null = null
 let stdinBytes: Uint8Array | null = null
+// console.input telemetry: which run the input row belongs to and how long
+// it has been open (the line's CONTENT never enters telemetry — length only).
+let inputRunId: number | null = null
+let inputOpenedAt: number | null = null
+
+function consoleInputWaitMs(): number {
+  return inputOpenedAt === null ? 0 : Math.round(performance.now() - inputOpenedAt)
+}
 
 const consolePane = new Console(
   consoleHost,
@@ -116,11 +139,22 @@ const consolePane = new Console(
     stdinHeader[1] = payload.length
     Atomics.store(stdinHeader, 0, STDIN_STATE.ready)
     Atomics.notify(stdinHeader, 0)
+    bus.emit('console.input', {
+      runId: inputRunId,
+      waitMs: consoleInputWaitMs(),
+      charLength: line.length,
+    })
   },
   () => {
     // Ctrl+D on an empty line: end-of-input, sticky for this run (the
     // worker keeps returning EOF until the next run resets it).
     if (!stdinHeader) return
+    bus.emit('console.input', {
+      runId: inputRunId,
+      waitMs: consoleInputWaitMs(),
+      charLength: 0,
+      eof: true,
+    })
     Atomics.store(stdinHeader, 0, STDIN_STATE.eof)
     Atomics.notify(stdinHeader, 0)
   },
@@ -240,35 +274,66 @@ if (currentContext !== 'global' || !booted.bootedSetIsMine) {
   fileStore.replaceAll(bootWorkspace.files, bootWorkspace.activeFile)
 }
 
+// ── telemetry bus ────────────────────────────────────────────────────────────
+// Local-only telemetry (operator decision 2026-12-02): typed events in a
+// uniform envelope; the IndexedDB recorder (src/recorder.ts) subscribes via
+// bus.onAny and persists them in the browser. Nothing leaves the browser.
+const bus = new EventBus(() => {
+  const kata = currentContext === 'global' ? undefined : kataById(currentContext)
+  return {
+    mode: currentContext === 'global' ? 'global' : 'kata',
+    kataId: kata?.id ?? null,
+    kataSlug: kata ? kataSlug(kata.id) : null,
+    file: fileStore.activeName(),
+    corpusDigest: loadedCorpus.corpus.digest,
+    buildId: BUILD_ID,
+  }
+})
+
 for (const evt of ['beforeunload', 'visibilitychange']) {
   window.addEventListener(evt, () => {
     if (document.visibilityState === 'hidden' || evt === 'beforeunload') captureCurrentContext()
+    if (evt === 'visibilitychange') {
+      const hidden = document.visibilityState === 'hidden'
+      bus.emit('session.visibility', { hidden })
+      if (hidden) flushEditTracker(editor, 'hidden')
+    }
   })
 }
+
+window.addEventListener('pagehide', () => {
+  bus.emit('session.end', { ageMs: Math.round(performance.now()) })
+})
 
 // ── editor ───────────────────────────────────────────────────────────────────
 let analyzeTimer: ReturnType<typeof setTimeout> | undefined
 let analyzeVersion = 0
 
 // whatever context is live, the editor edits its workspace through FileStore
-const editor = createEditor(editorHost, fileStore.get(fileStore.activeName()), {
-  onCodeChanged: (code) => {
-    fileStore.write(fileStore.activeName(), code)
-    clearTimeout(analyzeTimer)
-    analyzeTimer = setTimeout(() => {
-      analyzeVersion++
-      worker.postMessage({
-        type: 'analyze',
-        code,
-        version: analyzeVersion,
-      } satisfies ToWorker)
-    }, 800)
+const editor = createEditor(
+  editorHost,
+  fileStore.get(fileStore.activeName()),
+  {
+    onCodeChanged: (code) => {
+      fileStore.write(fileStore.activeName(), code)
+      clearTimeout(analyzeTimer)
+      analyzeTimer = setTimeout(() => {
+        analyzeVersion++
+        worker.postMessage({
+          type: 'analyze',
+          code,
+          version: analyzeVersion,
+        } satisfies ToWorker)
+      }, 800)
+    },
+    onRun: () => run('hotkey'),
+    onCursor: ({ line, col }) => {
+      editorStatus.textContent = `Ln ${line}, Col ${col}`
+    },
+    onLimitHit: (hit) => bus.emit('editor.limit_hit', hit),
   },
-  onRun: () => run(),
-  onCursor: ({ line, col }) => {
-    editorStatus.textContent = `Ln ${line}, Col ${col}`
-  },
-})
+  [editTracker(bus)], // per-line edit telemetry; bus handed over via a facet
+)
 
 void setLanguage(editor, extOf(fileStore.activeName()))
 setIndentWidth(editor, savedIndent())
@@ -316,7 +381,12 @@ function beginLoadWatch(): void {
     hintedSlow: false,
     hintedStuck: false,
   }
+  bus.emit('runtime.load', { stage: 'started' })
   setButtons() // pick up the "(0s)" suffix immediately
+}
+
+function loadWatchElapsedMs(): number {
+  return loadWatch ? Math.round(Date.now() - loadWatch.since) : 0
 }
 
 function endLoadWatch(): void {
@@ -331,6 +401,7 @@ function loadWatchTick(): void {
   const elapsed = Date.now() - loadWatch.since
   if (elapsed >= LOAD_HINT_STUCK_MS && !loadWatch.hintedStuck) {
     loadWatch.hintedStuck = true
+    bus.emit('runtime.load', { stage: 'stuck', elapsedMs: loadWatchElapsedMs() })
     consolePane.write(
       'Python still has not loaded (90s) — the download looks stuck.\n' +
         'Reload the page (Ctrl+Shift+R) to retry; some school web filters stall large downloads.\n',
@@ -338,6 +409,7 @@ function loadWatchTick(): void {
     )
   } else if (elapsed >= LOAD_HINT_SLOW_MS && !loadWatch.hintedSlow) {
     loadWatch.hintedSlow = true
+    bus.emit('runtime.load', { stage: 'slow', elapsedMs: loadWatchElapsedMs() })
     consolePane.write(
       'Python is taking a while to load (30s) — the first load downloads ~13 MB, ' +
         'so slow networks can take a minute or two.\n',
@@ -356,6 +428,7 @@ function spawnWorker(): void {
   // an old hashed chunk, network hiccup) hangs in 'loading' with an empty
   // console — exactly the "console isn't responding" report.
   worker.onerror = (e) => {
+    bus.emit('runtime.load', { stage: 'worker-error' })
     consolePane.write(
       `Python failed to start: ${e.message || 'worker error'}\n` +
         'Reload the page (Ctrl+Shift+R) to pick up the current version.\n',
@@ -387,6 +460,7 @@ function spawnWorker(): void {
       }
       case 'pyodide-ready':
         interpreterWarm = true
+        bus.emit('runtime.load', { stage: 'ready', elapsedMs: loadWatchElapsedMs() })
         endLoadWatch()
         if (phase === 'loading') setPhase('idle')
         break
@@ -394,6 +468,7 @@ function spawnWorker(): void {
         // Load failed (bad deploy, blocked fetch). The worker cleared its
         // cached load, so the next Run retries it.
         interpreterWarm = false
+        bus.emit('runtime.load', { stage: 'error', elapsedMs: loadWatchElapsedMs() })
         endLoadWatch()
         setPhase('idle')
         consolePane.write(`Python failed to load: ${msg.message}\nPress Run to retry.\n`, 'stderr')
@@ -415,12 +490,25 @@ function spawnWorker(): void {
         break
       case 'input-request':
         drainPendingOutput() // flush the prompt before opening the input row
+        inputRunId = currentRunId
+        inputOpenedAt = performance.now()
         consolePane.beginInput()
         break
       case 'run-finished': {
         clearTimeout(stopWatchdog)
         drainPendingOutput()
         consolePane.endInput()
+        bus.emit('run.finish', {
+          runId: msg.runId,
+          exitCode: msg.exitCode,
+          interrupted: msg.interrupted,
+          restart: !!msg.restart,
+          durationMs: msg.durationMs,
+          stdoutBytes: msg.stdoutBytes,
+          stderrBytes: msg.stderrBytes,
+          stdinLineCount: msg.stdinLineCount,
+          ...(msg.error ? { error: msg.error } : {}),
+        })
         if (verifying) {
           handleVerifyFinished(msg)
         } else {
@@ -459,7 +547,12 @@ spawnWorker()
 
 let stopWatchdog: ReturnType<typeof setTimeout> | undefined
 
-function run(): void {
+// Session-scoped run ids: handed to the worker on 'run' and echoed back on
+// 'run-finished' so telemetry (and any future bookkeeping) can key results.
+let nextRunId = 0
+let currentRunId = 0
+
+function run(source: RunSource): void {
   if (phase !== 'idle') return
   if (currentContext !== 'global') bumpTries(currentContext)
   // 'loading' until the worker reports run-started. When the interpreter is
@@ -467,16 +560,21 @@ function run(): void {
   // spans the reload, and pyodide-ready → run-started drive the phases.
   setPhase('loading')
   if (!interpreterWarm && !loadWatch) beginLoadWatch() // retry after a failed load
+  flushEditTracker(editor, 'run')
+  currentRunId = ++nextRunId
+  bus.emit('run.start', { runId: currentRunId, source })
   consolePane.clear()
   worker.postMessage({
     type: 'run',
+    runId: currentRunId,
     code: editor.state.doc.toString(),
     files: fileStore.all(),
   } satisfies ToWorker)
 }
 
-function stop(): void {
+function stop(source: StopSource): void {
   if (phase !== 'running') return
+  bus.emit('run.stop', { runId: currentRunId, source })
   if (stdinHeader) {
     // Wake a blocked input() read so the interrupt can take effect.
     Atomics.store(stdinHeader, 0, STDIN_STATE.cancel)
@@ -490,6 +588,7 @@ function stop(): void {
     clearTimeout(stopWatchdog)
     stopWatchdog = setTimeout(() => {
       if (phase !== 'running') return
+      bus.emit('run.stop', { runId: currentRunId, source: 'watchdog' })
       consolePane.endInput()
       consolePane.write('\n── stopped (worker restarted) ──\n', 'status')
       worker.terminate()
@@ -549,6 +648,9 @@ function startVerify(): void {
   const kata = kataById(currentContext)!
   bumpTries(kata.id)
   verifying = { tests: kata.tests!, index: 0, got: '' }
+  // the id sendVerifyRun() is about to hand the first test run (telemetry
+  // ties verify.start to the first run.start that follows it)
+  bus.emit('verify.start', { runId: nextRunId + 1, kataId: kata.id, testCount: verifying.tests.length })
   consolePane.clear()
   sendVerifyRun()
 }
@@ -558,8 +660,12 @@ function sendVerifyRun(): void {
   state.got = ''
   setPhase('loading')
   if (!interpreterWarm && !loadWatch) beginLoadWatch() // retry after a failed load
+  flushEditTracker(editor, 'verify')
+  currentRunId = ++nextRunId
+  bus.emit('run.start', { runId: currentRunId, source: 'verify' })
   worker.postMessage({
     type: 'run',
+    runId: currentRunId,
     code: editor.state.doc.toString(),
     files: fileStore.all(),
     prefeed: state.tests[state.index].stdin,
@@ -570,14 +676,23 @@ function handleVerifyFinished(msg: Extract<FromWorker, { type: 'run-finished' }>
   const state = verifying!
   const expected = state.tests[state.index].stdout
   const pass = msg.exitCode === 0 && !msg.interrupted && normalizeOutput(state.got) === normalizeOutput(expected)
+  bus.emit('verify.test_finish', { runId: msg.runId, index: state.index, pass, durationMs: msg.durationMs })
   if (pass && state.index + 1 < state.tests.length) {
     state.index++
     sendVerifyRun()
     return
   }
   verifying = null
+  bus.emit('verify.finish', { runId: msg.runId, pass, testCount: state.tests.length })
   if (pass) {
     if (currentContext !== 'global') markVerified(currentContext, true)
+    // baseline for the verified attempt (telemetry: per-kata snapshot)
+    bus.emit('editor.snapshot', {
+      trigger: 'verify-pass',
+      kataId: currentContext === 'global' ? null : currentContext,
+      chars: editor.state.doc.length,
+      lines: editor.state.doc.lines,
+    })
     consolePane.write('✓ Verified — output matches.\n', 'success')
     renderKataList()
     renderKataPane()
@@ -593,9 +708,12 @@ function handleVerifyFinished(msg: Extract<FromWorker, { type: 'run-finished' }>
   setButtons()
 }
 
-btnRun.addEventListener('click', () => (phase === 'running' ? stop() : run()))
+btnRun.addEventListener('click', () => (phase === 'running' ? stop('button') : run('button')))
 btnVerify.addEventListener('click', startVerify)
-btnClear.addEventListener('click', () => consolePane.clear())
+btnClear.addEventListener('click', () => {
+  bus.emit('console.clear', { source: 'button' })
+  consolePane.clear()
+})
 
 // ── virtual files UI ─────────────────────────────────────────────────────────
 
@@ -709,19 +827,31 @@ function renderFileList(): void {
 }
 
 /** Swap the editor's content and language to the active file. Fires on
- * every context switch too — replaceAll() emits a change. */
-function syncEditorToActive(): void {
-  editor.dispatch({
-    changes: { from: 0, to: editor.state.doc.length, insert: fileStore.get(fileStore.activeName()) },
-  })
+ * every context switch too — replaceAll() emits a change. Annotated as
+ * programmatic so telemetry never reads the swap as a user edit; the kind
+ * records WHY (file pick, context switch, reset, corpus refresh). */
+function syncEditorToActive(kind: ProgrammaticKind = 'file-switch'): void {
+  dispatchProgrammatic(editor, fileStore.get(fileStore.activeName()), kind)
   void setLanguage(editor, extOf(fileStore.activeName()))
   activeFileName.textContent = fileStore.activeName()
   setButtons()
 }
 
-fileStore.onChange(() => {
+// Provenance of a FileStore replace-all for the editor-sync annotation —
+// 'context-switch' by default; the reset and corpus-refresh call sites
+// override it just before the swap.
+let replaceAllReason: ProgrammaticKind = 'context-switch'
+
+fileStore.onChange((change) => {
+  if (change.kind === 'select') bus.emit('file.select', { name: change.name })
+  else if (change.kind === 'create') bus.emit('file.create', { name: change.name })
+  else if (change.kind === 'rename') bus.emit('file.rename', { from: change.from, to: change.to })
+  else if (change.kind === 'remove') bus.emit('file.delete', { name: change.name })
+  // imports emit their own file.import at the import site (they know the
+  // source and the byte count); replace-all is covered by kata.select/leave
   renderFileList()
-  syncEditorToActive()
+  syncEditorToActive(change.kind === 'replace-all' ? replaceAllReason : 'file-switch')
+  replaceAllReason = 'context-switch'
 })
 renderFileList()
 activeFileName.textContent = fileStore.activeName()
@@ -759,6 +889,7 @@ function hintItem(kataId: string, index: number, text: string, expanded: boolean
     const state = loadHintState(kataId)
     state[index] = expanded
     saveHintState(kataId, state)
+    bus.emit('kata.hint_toggle', { kataId, index, open: expanded })
     apply()
   })
   apply()
@@ -797,16 +928,24 @@ function renderKataPane(): void {
 }
 
 btnKatapane.addEventListener('click', () => {
-  applyKataPane(!app.classList.contains('katapane-open'))
+  const open = !app.classList.contains('katapane-open')
+  applyKataPane(open)
+  bus.emit('ui.panel_toggle', { panel: 'katapane', open })
 })
 
 panelLeft.addEventListener('click', () => {
   // when collapsed, every child except the rail label is hidden — any click expands
-  if (!app.classList.contains('sidebar-open')) applySidebar(true)
+  if (!app.classList.contains('sidebar-open')) {
+    applySidebar(true)
+    bus.emit('ui.panel_toggle', { panel: 'sidebar', open: true })
+  }
 })
 
 panelRight.addEventListener('click', () => {
-  if (!app.classList.contains('katapane-open')) applyKataPane(true)
+  if (!app.classList.contains('katapane-open')) {
+    applyKataPane(true)
+    bus.emit('ui.panel_toggle', { panel: 'katapane', open: true })
+  }
 })
 
 applyKataPane(localStorage.getItem('kata.katapane') !== 'closed')
@@ -815,14 +954,22 @@ renderKataPane()
 // ── kata browser ─────────────────────────────────────────────────────────────
 
 /** Swap the editor's content to a kata attempt. */
-function selectKata(id: string): void {
+function selectKata(id: string, source: 'browser' | 'restore' | 'boot' = 'browser'): void {
   if (currentContext === id) return
   switchContext(id)
+  bus.emit('kata.select', { kataId: id, source })
   setActiveKata(id)
   // loading a kata surfaces its text
   applyKataPane(true)
   renderKataPane()
   renderKataList()
+  // baseline snapshot of the attempt as it opens (telemetry: per-kata state)
+  bus.emit('editor.snapshot', {
+    trigger: 'kata-select',
+    kataId: id,
+    chars: editor.state.doc.length,
+    lines: editor.state.doc.lines,
+  })
   setButtons()
 }
 
@@ -841,7 +988,9 @@ function renderKataList(): void {
   filesBtn.appendChild(filesTitle)
   filesBtn.addEventListener('click', () => {
     if (currentContext === 'global') return
+    const from = currentContext
     switchContext('global')
+    bus.emit('kata.leave', { kataId: from })
     setActiveKata(null)
     syncEditorToActive()
     renderKataList()
@@ -917,17 +1066,20 @@ function showCorpusBanner(update: CorpusUpdate): void {
     // as a switch would, filed the kata's files under 'global'.
     if (currentContext !== 'global') captureCurrentContext()
     const migrated = refreshCorpus()
+    bus.emit('corpus.update', { action: 'refreshed', ...update })
     banner.remove()
     if (currentContext !== 'global') {
       const migratedId = migrated && kataById(migrated) ? migrated : null
       if (migratedId) {
         // workspace + attempt were migrated by slug: rebind to the new id
+        replaceAllReason = 'corpus-refresh'
         rebindContext(migratedId)
         setActiveKata(migratedId)
         renderKataPane()
       } else {
         // the active kata vanished in the new set: fall back to the learner's
         // own files
+        replaceAllReason = 'corpus-refresh'
         rebindContext('global')
         setActiveKata(null)
         syncEditorToActive()
@@ -940,11 +1092,13 @@ function showCorpusBanner(update: CorpusUpdate): void {
   dismiss.textContent = 'Keep current'
   dismiss.addEventListener('click', () => {
     dismissCorpusUpdate()
+    bus.emit('corpus.update', { action: 'kept', ...update })
     banner.remove()
   })
   actions.append(refresh, dismiss)
   banner.append(text, actions)
   document.body.appendChild(banner)
+  bus.emit('corpus.update', { action: 'shown', ...update })
 }
 
 if (loadedCorpus.update) showCorpusBanner(loadedCorpus.update)
@@ -953,6 +1107,8 @@ if (loadedCorpus.update) showCorpusBanner(loadedCorpus.update)
 
 type SideMode = 'files' | 'katas'
 let sideMode: SideMode = localStorage.getItem('kata.sideMode') === 'files' ? 'files' : 'katas'
+// distinguish the boot-time auto-restore from tab clicks (telemetry provenance)
+let sessionBooted = false
 
 function applySideMode(mode: SideMode): void {
   localStorage.setItem('kata.sideMode', mode)
@@ -965,12 +1121,14 @@ function applySideMode(mode: SideMode): void {
   kataActions.hidden = mode !== 'katas'
   if (mode === 'katas') {
     const id = activeKataId()
-    if (id && kataById(id)) selectKata(id)
+    if (id && kataById(id)) selectKata(id, sessionBooted ? 'restore' : 'boot')
   }
 }
 
 btnMenu.addEventListener('click', () => {
-  applySidebar(!app.classList.contains('sidebar-open'))
+  const open = !app.classList.contains('sidebar-open')
+  applySidebar(open)
+  bus.emit('ui.panel_toggle', { panel: 'sidebar', open })
 })
 
 // ── reset progress ───────────────────────────────────────────────────────────
@@ -983,12 +1141,14 @@ btnReset.addEventListener('click', () => {
     'Reset all kata progress?\n\nVerified ticks, saved kata code and attempt counters are deleted. Your own files are kept. This cannot be undone.',
   )
   if (!confirmed) return
+  bus.emit('kata.reset_all', {})
   localStorage.removeItem('kata.attempts')
   resetWorkspaces()
   if (currentContext !== 'global') {
     // the active kata's workspace is gone: drop in a fresh one (loadWorkspace
     // re-seeds the kata's shipped files)
     const fresh = loadWorkspace(currentContext)
+    replaceAllReason = 'reset'
     fileStore.replaceAll(fresh.files, fresh.activeFile)
     saveWorkspace(currentContext, fileStore.all(), fileStore.activeName())
   }
@@ -997,8 +1157,14 @@ btnReset.addEventListener('click', () => {
   setButtons()
 })
 
-tabKatas.addEventListener('click', () => applySideMode('katas'))
-tabFiles.addEventListener('click', () => applySideMode('files'))
+tabKatas.addEventListener('click', () => {
+  bus.emit('ui.side_tab', { tab: 'katas' })
+  applySideMode('katas')
+})
+tabFiles.addEventListener('click', () => {
+  bus.emit('ui.side_tab', { tab: 'files' })
+  applySideMode('files')
+})
 
 function showFileHint(message: string): void {
   fileHint.textContent = message
@@ -1033,7 +1199,7 @@ function looksBinary(text: string): boolean {
   return sample.includes('\u0000')
 }
 
-async function importFiles(list: FileList | File[]): Promise<void> {
+async function importFiles(list: FileList | File[], source: 'upload' | 'drop'): Promise<void> {
   const files = [...list]
   if (files.length === 0) return
   let imported = 0
@@ -1056,6 +1222,7 @@ async function importFiles(list: FileList | File[]): Promise<void> {
       continue
     }
     imported++
+    bus.emit('file.import', { name: file.name, chars: text.length, source })
   }
   if (skipped.length > 0) showFileHint(`skipped ${skipped.length}: ${skipped.join('; ')}`)
   else fileHint.hidden = true
@@ -1064,7 +1231,7 @@ async function importFiles(list: FileList | File[]): Promise<void> {
 
 btnUpload.addEventListener('click', () => uploadInput.click())
 uploadInput.addEventListener('change', () => {
-  void importFiles(uploadInput.files ?? [])
+  void importFiles(uploadInput.files ?? [], 'upload')
   uploadInput.value = '' // allow re-uploading the same file
 })
 
@@ -1081,13 +1248,14 @@ panelLeft.addEventListener('dragleave', () => panelLeft.classList.remove('drag-o
 panelLeft.addEventListener('drop', (e) => {
   e.preventDefault()
   panelLeft.classList.remove('drag-over')
-  void importFiles(e.dataTransfer?.files ?? [])
+  void importFiles(e.dataTransfer?.files ?? [], 'drop')
 })
 
 // ── workspace export ─────────────────────────────────────────────────────────
 
 btnZip.addEventListener('click', () => {
   const entries = fileStore.names().map((name) => ({ name, content: fileStore.get(name) }))
+  bus.emit('file.export', { name: 'kata-workspace.zip', workspace: true })
   downloadBlob('kata-workspace.zip', makeZip(entries))
 })
 
@@ -1103,6 +1271,7 @@ indentSelect.addEventListener('change', () => {
   const width = Number(indentSelect.value)
   setIndentWidth(editor, width)
   localStorage.setItem('kata.indent', String(width))
+  bus.emit('ui.indent_change', { width })
 })
 
 // ── layout ───────────────────────────────────────────────────────────────────
@@ -1117,7 +1286,9 @@ function applyLayout(layout: 'stack' | 'side'): void {
 applyLayout(localStorage.getItem('kata.layout') === 'side' ? 'side' : 'stack')
 
 btnLayout.addEventListener('click', () => {
-  applyLayout(app.classList.contains('layout-stack') ? 'side' : 'stack')
+  const layout = app.classList.contains('layout-stack') ? 'side' : 'stack'
+  applyLayout(layout)
+  bus.emit('ui.layout_change', { layout })
 })
 
 function applySidebar(open: boolean): void {
@@ -1130,26 +1301,46 @@ function applySidebar(open: boolean): void {
 
 applySideMode(sideMode)
 applySidebar(localStorage.getItem('kata.sidebar') !== 'closed')
+sessionBooted = true // auto-restores from here on are tab-driven, not boot
 
 // ── keyboard ─────────────────────────────────────────────────────────────────
+
+// Where the keystroke landed — the editor's own keymap handles some of these
+// first (Ctrl+Enter, undo/redo); the window listener still sees the event.
+function hotkeyScope(target: EventTarget | null): HotkeyScope {
+  const el = target instanceof Element ? target : null
+  if (!el) return 'global'
+  if (el.closest('#console-input-row')) return 'console'
+  if (el.closest('#new-file-name')) return 'file-input'
+  if (el.closest('.cm-editor')) return 'editor'
+  return 'global'
+}
+
+function reportHotkey(combo: string, action: string, event: KeyboardEvent): void {
+  bus.emit('hotkey.used', { combo, scope: hotkeyScope(event.target), action, handled: true })
+}
 
 window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault()
-    run()
+    reportHotkey('Ctrl+Enter', 'run', e)
+    run('hotkey')
     return
   }
   // Ctrl+S flushes the debounced workspace save immediately.
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault()
+    reportHotkey('Ctrl+S', 'save', e)
     fileStore.flush()
+    bus.emit('editor.save', { file: fileStore.activeName() })
     return
   }
   // Esc stops a running program; while renaming it cancels the rename first
   // (handled in the input's own keydown listener).
   if (e.key === 'Escape' && phase === 'running') {
     e.preventDefault()
-    stop()
+    reportHotkey('Esc', 'stop', e)
+    stop('hotkey')
     return
   }
   // Ctrl+C interrupts a running program, unless the user is copying text.
@@ -1157,7 +1348,8 @@ window.addEventListener('keydown', (e) => {
     const selection = window.getSelection()?.toString() ?? ''
     if (!selection) {
       e.preventDefault()
-      stop()
+      reportHotkey('Ctrl+C', 'stop', e)
+      stop('hotkey')
     }
   }
 })
@@ -1165,12 +1357,9 @@ window.addEventListener('keydown', (e) => {
 // ── app update badge ─────────────────────────────────────────────────────────
 // GitHub Pages serves every deploy at the same URL, so a stale open tab (or a
 // browser-cached index.html pointing at old hashed chunks) can run an old
-// build indefinitely — with no signal that anything is missing. Each build
-// stamps an id into its index.html (see injectBuildId in vite.config.ts);
-// this fetches the deployed copy, compares, and when they diverge shows a
-// badge whose button reloads the page onto the new build.
-declare const __BUILD_ID__: string
-const BUILD_ID: string = __BUILD_ID__
+// build indefinitely — with no signal that anything is missing. This fetches
+// the deployed copy, compares, and when they diverge shows a badge whose
+// button reloads the page onto the new build.
 
 let updateBadge: HTMLElement | null = null
 let dismissedBuildId: string | null = null // this session only: a reload settles it either way
@@ -1216,6 +1405,7 @@ function showUpdateBadge(newId: string): void {
     if (phase === 'running' && !confirm('A program is running — updating now stops it. Update anyway?')) {
       return
     }
+    bus.emit('ui.update_badge', { action: 'update' })
     location.reload()
   })
   const dismiss = document.createElement('button')
@@ -1224,15 +1414,31 @@ function showUpdateBadge(newId: string): void {
   dismiss.addEventListener('click', () => {
     dismissedBuildId = newId
     updateBadge = null
+    bus.emit('ui.update_badge', { action: 'dismiss' })
     badge.remove()
   })
   actions.append(update, dismiss)
   badge.append(text, actions)
   document.body.appendChild(badge)
   updateBadge = badge
+  bus.emit('ui.update_badge', { action: 'shown' })
 }
 
 void checkForUpdate()
 setTimeout(() => void checkForUpdate(), UPDATE_CHECK_DELAY_MS)
 setInterval(() => void checkForUpdate(), UPDATE_CHECK_INTERVAL_MS)
-window.addEventListener('focus', () => void checkForUpdate())
+window.addEventListener('focus', () => {
+  bus.emit('session.focus', { focused: true })
+  void checkForUpdate()
+})
+window.addEventListener('blur', () => {
+  bus.emit('session.focus', { focused: false })
+})
+
+// Raw activity feed: keeps the idle heartbeat honest for input that produces
+// no telemetry event of its own (typing not yet flushed, scrolling, clicks).
+window.addEventListener('keydown', () => bus.touch(), { passive: true })
+window.addEventListener('pointerdown', () => bus.touch(), { passive: true })
+
+// wiring complete — the session is live
+bus.emit('session.start', {})

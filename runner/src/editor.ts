@@ -4,8 +4,41 @@ import { indentUnit, type LanguageSupport } from '@codemirror/language'
 import { indentWithTab } from '@codemirror/commands'
 import { keymap } from '@codemirror/view'
 import { Decoration, ViewPlugin, ViewUpdate } from '@codemirror/view'
-import { ChangeSpec, Compartment, EditorState, Prec, Transaction, Range } from '@codemirror/state'
+import {
+  Annotation,
+  ChangeSpec,
+  Compartment,
+  EditorState,
+  Extension,
+  Prec,
+  Transaction,
+  Range,
+} from '@codemirror/state'
 import { INDENT_OPTIONS, MAX_EDITOR_LINES, MAX_LINE_LEN } from './limits'
+import type { LimitHitKind } from './events'
+
+// ── provenance ───────────────────────────────────────────────────────────────
+// Programmatic document swaps (file/kata switches, resets, corpus refreshes)
+// are annotated so telemetry never mistakes them for user edits; the per-line
+// tracker skips them entirely and flushes what it held.
+export type ProgrammaticKind = 'file-switch' | 'context-switch' | 'reset' | 'corpus-refresh'
+
+export const programmaticAnnotation = Annotation.define<ProgrammaticKind>()
+
+/** Set by the limit filter on the repaired transaction it substitutes, so
+ * telemetry can see the text the learner ended up with differs from what
+ * they typed. */
+export const limitClampedAnnotation = Annotation.define<{ kind: LimitHitKind; userEvent?: string }>()
+
+/** Dispatch a whole-document replacement as a programmatic (annotated)
+ * transaction. Behavior is identical to a bare dispatch — only the
+ * annotation differs. */
+export function dispatchProgrammatic(view: EditorView, text: string, kind: ProgrammaticKind): void {
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: text },
+    annotations: programmaticAnnotation.of(kind),
+  })
+}
 
 // Language per file extension; anything not listed opens as plain text.
 // Only Python (the primary language) is bundled eagerly — the rest are
@@ -147,75 +180,93 @@ function truncateAfterNewlines(s: string, n: number): string {
  *    that would join lines past the limit are rejected;
  *  - document height (2000 lines): typing/pasting beyond the cap is
  *    truncated — a paste keeps only the lines that fit.
+ *
+ * Repairs carry the original transaction's userEvent (typing stays typing
+ * after a clamp) plus a limitClamped annotation for telemetry. Fully
+ * rejected edits are reported through {@link onRejected} — a rejected
+ * transaction produces no update, so annotations cannot carry the signal.
+ * Programmatic swaps are never reported.
  */
-const limitFilter = EditorState.transactionFilter.of((tr: Transaction) => {
-  if (!tr.docChanged) return tr
+function makeLimitFilter(onRejected?: (hit: { kind: LimitHitKind; userEvent?: string }) => void) {
+  return EditorState.transactionFilter.of((tr: Transaction) => {
+    if (!tr.docChanged) return tr
 
-  // O(1) line count + O(lines) width scan, both bounded by MAX_EDITOR_LINES.
-  let overWide = false
-  for (let i = 1; i <= tr.state.doc.lines; i++) {
-    if (tr.state.doc.line(i).length > MAX_LINE_LEN) {
-      overWide = true
-      break
-    }
-  }
-  const tooTall = tr.state.doc.lines > MAX_EDITOR_LINES
-  if (!overWide && !tooTall) return tr
+    const userEvent = tr.annotation(Transaction.userEvent)
+    const programmatic = tr.annotation(programmaticAnnotation)
 
-  const fixes: ChangeSpec[] = []
-  let repairable = true
-  const startDoc = tr.startState.doc
-  const startLines = startDoc.lines
+    // O(1) line count + O(lines) width scan, both bounded by MAX_EDITOR_LINES.
+    let overWide = false
+    for (let i = 1; i <= tr.state.doc.lines; i++) {
+      if (tr.state.doc.line(i).length > MAX_LINE_LEN) {
+        overWide = true
+        break
+      }
+    }
+    const tooTall = tr.state.doc.lines > MAX_EDITOR_LINES
+    if (!overWide && !tooTall) return tr
 
-  tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
-    if (!repairable) return
-    const text = inserted.length ? inserted.toString() : ''
-    if (!text) {
-      // a deletion caused the violation (joined an overlong line) → reject
-      repairable = false
-      return
-    }
-    const startLine = startDoc.lineAt(fromA)
-    const endLine = startDoc.lineAt(toA)
-    const prefix = startDoc.sliceString(startLine.from, fromA)
-    const suffix = startDoc.sliceString(toA, endLine.to)
+    const fixes: ChangeSpec[] = []
+    let repairable = true
+    const startDoc = tr.startState.doc
+    const startLines = startDoc.lines
 
-    if (!text.includes('\n')) {
-      // typing / single-line insert: block at the width limit, never wrap;
-      // this cannot change the document's line count.
-      const allowed = MAX_LINE_LEN - (prefix.length + suffix.length)
-      fixes.push({ from: fromA, to: toA, insert: text.slice(0, Math.max(0, allowed)) })
-      return
-    }
+    tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+      if (!repairable) return
+      const text = inserted.length ? inserted.toString() : ''
+      if (!text) {
+        // a deletion caused the violation (joined an overlong line) → reject
+        repairable = false
+        return
+      }
+      const startLine = startDoc.lineAt(fromA)
+      const endLine = startDoc.lineAt(toA)
+      const prefix = startDoc.sliceString(startLine.from, fromA)
+      const suffix = startDoc.sliceString(toA, endLine.to)
 
-    // Paste (multi-line insert): honour the height cap, then rebuild the
-    // whole joined region and hard-split it so every piece fits the width.
-    const removedNewlines = fromA < toA ? countNewlines(startDoc.sliceString(fromA, toA)) : 0
-    const allowedLines = Math.max(0, MAX_EDITOR_LINES - (startLines - removedNewlines))
-    let t = text
-    if (countNewlines(t) > allowedLines) t = truncateAfterNewlines(t, allowedLines)
-    if (!t.includes('\n')) {
-      // truncated down to a single line: width rule only, no lines added
-      const allowed = MAX_LINE_LEN - (prefix.length + suffix.length)
-      fixes.push({ from: fromA, to: toA, insert: t.slice(0, Math.max(0, allowed)) })
-      return
+      if (!text.includes('\n')) {
+        // typing / single-line insert: block at the width limit, never wrap;
+        // this cannot change the document's line count.
+        const allowed = MAX_LINE_LEN - (prefix.length + suffix.length)
+        fixes.push({ from: fromA, to: toA, insert: text.slice(0, Math.max(0, allowed)) })
+        return
+      }
+
+      // Paste (multi-line insert): honour the height cap, then rebuild the
+      // whole joined region and hard-split it so every piece fits the width.
+      const removedNewlines = fromA < toA ? countNewlines(startDoc.sliceString(fromA, toA)) : 0
+      const allowedLines = Math.max(0, MAX_EDITOR_LINES - (startLines - removedNewlines))
+      let t = text
+      if (countNewlines(t) > allowedLines) t = truncateAfterNewlines(t, allowedLines)
+      if (!t.includes('\n')) {
+        // truncated down to a single line: width rule only, no lines added
+        const allowed = MAX_LINE_LEN - (prefix.length + suffix.length)
+        fixes.push({ from: fromA, to: toA, insert: t.slice(0, Math.max(0, allowed)) })
+        return
+      }
+      let rebuilt = (prefix + t + suffix)
+        .split('\n')
+        .map(hardSplitLine)
+        .join('\n')
+      if (countNewlines(rebuilt) > allowedLines) {
+        // width-splitting pushed past the height cap: keep the fitting head
+        rebuilt = truncateAfterNewlines(rebuilt, allowedLines)
+        fixes.push({ from: fromA, to: toA, insert: rebuilt.slice(prefix.length) })
+        return
+      }
+      fixes.push({ from: fromA, to: toA, insert: rebuilt.slice(prefix.length, rebuilt.length - suffix.length) })
+    })
+
+    if (!repairable || fixes.length === 0) {
+      if (!programmatic) onRejected?.({ kind: 'rejected', userEvent })
+      return [] // reject the transaction
     }
-    let rebuilt = (prefix + t + suffix)
-      .split('\n')
-      .map(hardSplitLine)
-      .join('\n')
-    if (countNewlines(rebuilt) > allowedLines) {
-      // width-splitting pushed past the height cap: keep the fitting head
-      rebuilt = truncateAfterNewlines(rebuilt, allowedLines)
-      fixes.push({ from: fromA, to: toA, insert: rebuilt.slice(prefix.length) })
-      return
-    }
-    fixes.push({ from: fromA, to: toA, insert: rebuilt.slice(prefix.length, rebuilt.length - suffix.length) })
+    const annotations = [
+      ...(userEvent ? [Transaction.userEvent.of(userEvent)] : []),
+      limitClampedAnnotation.of({ kind: overWide ? 'width' : 'height', userEvent }),
+    ]
+    return fixes.map((f) => ({ changes: f, annotations }))
   })
-
-  if (!repairable || fixes.length === 0) return [] // reject the transaction
-  return fixes.map((f) => ({ changes: f }))
-})
+}
 
 // Subtle highlight for anything that somehow ends up past column 100.
 const overlengthMark = Decoration.mark({ class: 'cm-overlength' })
@@ -258,7 +309,11 @@ export function createEditor(
     onCodeChanged: (code: string) => void
     onRun: () => void
     onCursor: (pos: { line: number; col: number }) => void
+    /** Fired when an edit is rejected outright by the limits (clamped
+     * repairs surface via the limitClamped annotation instead). */
+    onLimitHit?: (hit: { kind: LimitHitKind; userEvent?: string }) => void
   },
+  extraExtensions: Extension[] = [],
 ): EditorView {
   const view = new EditorView({
     parent,
@@ -282,7 +337,7 @@ export function createEditor(
       // deliberately no EditorView.lineWrapping: long lines scroll horizontally
       indentComp.of(indentExtension(INDENT_OPTIONS[1])), // default: 4 spaces
       keymap.of([indentWithTab]),
-      limitFilter,
+      makeLimitFilter(handlers.onLimitHit),
       overlengthHighlight,
       EditorView.theme({
         '&': { height: '100%', fontSize: '13px' },
@@ -296,6 +351,7 @@ export function createEditor(
           handlers.onCursor({ line: line.number, col: head - line.from + 1 })
         }
       }),
+      ...extraExtensions,
     ],
   })
   applyWidthLock(view)

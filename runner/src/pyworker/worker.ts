@@ -6,6 +6,7 @@ import {
   STDIN_HEADER_INTS,
   STDIN_MAX_BYTES,
   STDIN_STATE,
+  StructuredError,
   ToWorker,
 } from '../protocol'
 import { BLOCKED_MODULES, OUTPUT_FLUSH_INTERVAL_MS, OUTPUT_FLUSH_MAX_BYTES } from '../limits'
@@ -75,6 +76,7 @@ function makeStdioWriter(kind: 'stdout' | 'stderr') {
     pending = []
     pendingBytes = 0
     lastFlush = performance.now()
+    runStats[kind === 'stdout' ? 'stdoutBytes' : 'stderrBytes'] += out.length
     send({ type: kind, bytes: out.buffer })
   }
   return {
@@ -96,6 +98,9 @@ function makeStdioWriter(kind: 'stdout' | 'stderr') {
 const stdoutWriter = makeStdioWriter('stdout')
 const stderrWriter = makeStdioWriter('stderr')
 
+// Per-run counters for the run-finished report (reset at each run start).
+const runStats = { stdoutBytes: 0, stderrBytes: 0, stdinLines: 0 }
+
 // pyodide's stdin contract (verified against the vendored build): the
 // callback returns the next line INCLUDING its newline, '' is an empty line,
 // and null (or undefined) signals EOF. autoEOF stays at its default (on):
@@ -108,7 +113,10 @@ function readStdinLine(): string | null {
   if (stdinEof) return null
   if (prefeedActive) {
     const line = prefedLines.shift()
-    if (line !== undefined) return line + '\n'
+    if (line !== undefined) {
+      runStats.stdinLines++
+      return line + '\n'
+    }
     stdinEof = true
     // Real EOF for the sys.stdin wrapper (read()/iteration run past the
     // autoEOF marker they just saw).
@@ -148,6 +156,7 @@ function readStdinLine(): string | null {
   // guarantees it even on truncation — a newline-less exact-fill payload
   // once wedged pyodide's reader and silently killed input() for the rest
   // of the session).
+  runStats.stdinLines++
   return decoder.decode(stdinBytes.slice(0, length))
 }
 
@@ -208,6 +217,9 @@ async function getPyodide(): Promise<PyodideInterface> {
 // the user's own frames (everything from pyodide's harness is dropped).
 // One try spans compile+exec: a KeyboardInterrupt is a stop wherever it
 // lands in that span, never an interpreter-level error.
+// Returns (exit_code, error_text, error_dict) — the dict carries the same
+// failure as structured data {type, message, line?, col?} for telemetry, or
+// None when the run did not fail with a Python error.
 const RUNNER_SOURCE = `
 import sys
 import traceback
@@ -220,21 +232,25 @@ def _kata_run(source):
         exec(code, g)
     except SystemExit as e:
         if e.code is None:
-            return 0, ''
+            return 0, '', None
         if isinstance(e.code, int):
-            return e.code, ''
-        return 1, str(e.code) + '\\n'
+            return e.code, '', None
+        return 1, str(e.code) + '\\n', None
     except KeyboardInterrupt:
-        return 130, 'KeyboardInterrupt\\n'
-    except SyntaxError:
-        etype, evalue, _tb = sys.exc_info()
-        return 1, ''.join(traceback.format_exception_only(etype, evalue))
+        return 130, 'KeyboardInterrupt\\n', {'type': 'KeyboardInterrupt', 'message': ''}
+    except SyntaxError as e:
+        return 1, ''.join(traceback.format_exception_only(type(e), e)), {
+            'type': type(e).__name__, 'message': e.msg, 'line': e.lineno, 'col': e.offset,
+        }
     except BaseException:
         etype, evalue, tb = sys.exc_info()
         while tb is not None and tb.tb_frame.f_code.co_filename != '<kata>':
             tb = tb.tb_next
-        return 1, ''.join(traceback.format_exception(etype, evalue, tb))
-    return 0, ''
+        err = {'type': etype.__name__, 'message': str(evalue)}
+        if tb is not None:
+            err['line'] = tb.tb_lineno
+        return 1, ''.join(traceback.format_exception(etype, evalue, tb)), err
+    return 0, '', None
 
 # Classroom policy: raw sockets fake-connect in a browser, then hang until
 # timeout. Fail them fast with guidance instead. Clarity, not security —
@@ -328,9 +344,33 @@ function syncVirtualFiles(py: PyodideInterface, files: Record<string, string>): 
   syncedFileNames = new Set(Object.keys(files))
 }
 
-async function run(code: string, files: Record<string, string>, prefeed?: string): Promise<void> {
+/** Convert the runner's error dict (a Map after toJs) into the structured
+ * error that rides on run-finished; None/non-dict → undefined. */
+function toStructuredError(raw: unknown): StructuredError | undefined {
+  if (!(raw instanceof Map)) return undefined
+  const line = raw.get('line')
+  const col = raw.get('col')
+  const error: StructuredError = {
+    type: String(raw.get('type') ?? 'Error'),
+    message: String(raw.get('message') ?? ''),
+  }
+  if (typeof line === 'number' && line > 0) error.line = line
+  if (typeof col === 'number' && col > 0) error.col = col
+  return error
+}
+
+async function run(
+  code: string,
+  files: Record<string, string>,
+  prefeed: string | undefined,
+  runId: number,
+): Promise<void> {
   if (busy) return
   busy = true
+  const startedAt = performance.now()
+  runStats.stdoutBytes = 0
+  runStats.stderrBytes = 0
+  runStats.stdinLines = 0
   stdinCancelled = false
   stdinEof = false
   // A trailing empty split() artifact would feed one spurious blank line;
@@ -342,6 +382,7 @@ async function run(code: string, files: Record<string, string>, prefeed?: string
 
   let exitCode = 1
   let errText = ''
+  let error: StructuredError | undefined = undefined
   let escapedInterrupt = false
   try {
     const py = await getPyodide()
@@ -351,22 +392,35 @@ async function run(code: string, files: Record<string, string>, prefeed?: string
     // machinery and leave a pending SIGINT that poisoned later runs).
     if (interrupt && Atomics.load(interrupt, 0) !== 0) {
       Atomics.store(interrupt, 0, 0)
-      send({ type: 'run-finished', exitCode: 130, interrupted: true })
+      send({
+        type: 'run-finished',
+        runId,
+        exitCode: 130,
+        interrupted: true,
+        durationMs: Math.round(performance.now() - startedAt),
+        stdoutBytes: 0,
+        stderrBytes: 0,
+        stdinLineCount: 0,
+      })
       busy = false
       return
     }
     syncVirtualFiles(py, files)
     send({ type: 'run-started' }) // user code is next; Stop is safe from here
     const result = kataRun!(code)
-    const [gotExit, gotErr] = result.toJs() as [number, string]
+    // The runner returns (exit_code, error_text, error_dict); toJs converts
+    // the tuple to an array and the nested dict to a Map.
+    const parts = result.toJs() as unknown as [number, string, unknown]
     result.destroy()
-    exitCode = gotExit
-    errText = gotErr
+    exitCode = parts[0]
+    errText = parts[1]
+    error = toStructuredError(parts[2])
     if (stdinCancelled) {
       // Stop was pressed while waiting on input(): the EOFError traceback is
       // noise, report it as an interruption instead.
       exitCode = 130
       errText = ''
+      error = undefined
     }
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e)
@@ -375,9 +429,20 @@ async function run(code: string, files: Record<string, string>, prefeed?: string
       // pending-signal state is untrustworthy afterwards, so report a clean
       // stop and have main replace the worker (self-heal).
       escapedInterrupt = true
-      send({ type: 'run-finished', exitCode: 130, interrupted: true, restart: true })
+      send({
+        type: 'run-finished',
+        runId,
+        exitCode: 130,
+        interrupted: true,
+        restart: true,
+        durationMs: Math.round(performance.now() - startedAt),
+        stdoutBytes: runStats.stdoutBytes,
+        stderrBytes: runStats.stderrBytes,
+        stdinLineCount: runStats.stdinLines,
+      })
     } else {
       errText = text
+      error = undefined
     }
   }
 
@@ -389,7 +454,18 @@ async function run(code: string, files: Record<string, string>, prefeed?: string
   stdoutWriter.flush()
   stderrWriter.flush()
   if (errText) send({ type: 'stderr', bytes: stdoutEncoder.encode(errText).buffer })
-  send({ type: 'run-finished', exitCode, interrupted: stdinCancelled || exitCode === 130 })
+  const interrupted = stdinCancelled || exitCode === 130
+  send({
+    type: 'run-finished',
+    runId,
+    exitCode,
+    interrupted,
+    durationMs: Math.round(performance.now() - startedAt),
+    stdoutBytes: runStats.stdoutBytes,
+    stderrBytes: runStats.stderrBytes,
+    stdinLineCount: runStats.stdinLines,
+    ...(error && !interrupted ? { error } : {}),
+  })
   busy = false
 }
 
@@ -422,7 +498,7 @@ ctx.onmessage = (event: MessageEvent<ToWorker>) => {
   const msg = event.data
   switch (msg.type) {
     case 'run':
-      void run(msg.code, msg.files, msg.prefeed)
+      void run(msg.code, msg.files, msg.prefeed, msg.runId)
       break
     case 'analyze':
       analyze(msg.code, msg.version)

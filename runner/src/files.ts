@@ -17,6 +17,17 @@ const DEFAULT_FILE = 'main.py'
 
 export type SaveState = 'saved' | 'dirty'
 
+/** What changed, as structured data — the seam for telemetry (main.ts maps
+ * these to file.* events) and for provenance of editor syncs. create/import
+ * make their internal setActive silent and emit their own kind once. */
+export type FileChange =
+  | { kind: 'select'; name: string }
+  | { kind: 'create'; name: string }
+  | { kind: 'import'; name: string }
+  | { kind: 'rename'; from: string; to: string }
+  | { kind: 'remove'; name: string }
+  | { kind: 'replace-all'; active: string }
+
 export function extOf(name: string): string {
   const i = name.lastIndexOf('.')
   return i === -1 ? '' : name.slice(i + 1).toLowerCase()
@@ -44,7 +55,7 @@ export class FileStore {
   private active: string
   private dirty = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | undefined
-  private changeListeners: Array<() => void> = []
+  private changeListeners: Array<(change: FileChange) => void> = []
   private stateListeners: Array<(s: SaveState) => void> = []
 
   constructor() {
@@ -84,11 +95,11 @@ export class FileStore {
     return { ...this.files }
   }
 
-  setActive(name: string): void {
+  setActive(name: string, opts: { silent?: boolean } = {}): void {
     if (!(name in this.files)) return
     this.active = name
     this.persist()
-    this.emitChange()
+    if (!opts.silent) this.emitChange({ kind: 'select', name })
   }
 
   /** Swap the entire workspace at once (context switch between the global
@@ -104,7 +115,7 @@ export class FileStore {
     this.active = active in this.files ? active : this.names()[0] ?? DEFAULT_FILE
     this.dirty.clear()
     this.persist()
-    this.emitChange()
+    this.emitChange({ kind: 'replace-all', active: this.active })
   }
 
   /** Content updates from the editor; capped, debounced persistence. */
@@ -121,7 +132,8 @@ export class FileStore {
     const error = this.validateNew(name, 0)
     if (error) return error
     this.files[name] = TEMPLATES[extOf(name)] ?? ''
-    this.setActive(name)
+    this.setActive(name, { silent: true })
+    this.emitChange({ kind: 'create', name })
     return null
   }
 
@@ -133,7 +145,8 @@ export class FileStore {
       return `${name} is too large (limit ${MAX_FILE_CHARS} characters)`
     }
     this.files[name] = content
-    this.setActive(name)
+    this.setActive(name, { silent: true })
+    this.emitChange({ kind: 'import', name })
     return null
   }
 
@@ -146,7 +159,7 @@ export class FileStore {
     delete this.files[from]
     if (this.active === from) this.active = to
     this.persist()
-    this.emitChange()
+    this.emitChange({ kind: 'rename', from, to })
     return null
   }
 
@@ -157,7 +170,7 @@ export class FileStore {
     if (Object.keys(this.files).length === 0) this.files[DEFAULT_FILE] = ''
     if (!(this.active in this.files)) this.active = this.names()[0] ?? DEFAULT_FILE
     this.persist()
-    this.emitChange()
+    this.emitChange({ kind: 'remove', name })
   }
 
   flush(): void {
@@ -168,7 +181,7 @@ export class FileStore {
     }
   }
 
-  onChange(cb: () => void): void {
+  onChange(cb: (change: FileChange) => void): void {
     this.changeListeners.push(cb)
   }
 
@@ -218,7 +231,7 @@ export class FileStore {
     localStorage.setItem(ACTIVE_KEY, this.active)
   }
 
-  private emitChange(): void {
-    for (const cb of this.changeListeners) cb()
+  private emitChange(change: FileChange): void {
+    for (const cb of this.changeListeners) cb(change)
   }
 }
