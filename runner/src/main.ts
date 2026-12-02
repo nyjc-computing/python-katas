@@ -8,6 +8,7 @@ import {
 } from './editor'
 import { editTracker, flushEditTracker } from './edit-tracker'
 import { EventBus, type HotkeyScope, type RunSource, type StopSource } from './events'
+import { startRecorder } from './recorder'
 import { Console } from './console'
 import { FileStore, extOf } from './files'
 import { makeZip } from './zip'
@@ -289,6 +290,8 @@ const bus = new EventBus(() => {
     buildId: BUILD_ID,
   }
 })
+// subscribed first, so boot wiring (kata restore, snapshots) is recorded too
+startRecorder(bus)
 
 for (const evt of ['beforeunload', 'visibilitychange']) {
   window.addEventListener(evt, () => {
