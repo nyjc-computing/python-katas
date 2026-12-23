@@ -6,9 +6,12 @@
 //
 // Solutions that run cleanly and deterministically under `python3` are
 // executed here to derive the auto-check tests ({stdin, stdout} pairs);
-// input()-reading and non-deterministic solutions get `tests: null`. A kata's
-// own **Files:** are written next to the solution first, so solutions that
-// open() them derive tests like any other.
+// input()-reading and non-deterministic solutions get `tests: null`. A kata
+// may instead hand-author its tests under **Tests:** — those are validated
+// against the reference solution (each executed with its authored stdin)
+// rather than derived. A kata's own **Files:** are written next to the
+// solution first, so solutions that open() them run like they will for the
+// learner.
 
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -111,9 +114,9 @@ const RE_PART = /^# Part ([A-Z]) — (.+)$/
 const RE_SECTION = /^## (\d+)\. (.+)$/
 const RE_KATA = /^### (\d+)\. (.+)$/
 const RE_ORIGIN_SUFFIX = /\s\*\((?:original )?Question[^)]*\)\*$/i
-const LABELS = ['**Skills:**', '**Question:**', '**Files:**', '**Hints:**', '**Solution:**']
+const LABELS = ['**Skills:**', '**Question:**', '**Files:**', '**Hints:**', '**Tests:**', '**Solution:**']
 const keyOf = label => label.replaceAll('*', '').replaceAll(':', '')
-const emptyBody = () => ({ prose: [], Skills: [], Question: [], Files: [], Hints: [], Solution: [] })
+const emptyBody = () => ({ prose: [], Skills: [], Question: [], Files: [], Hints: [], Tests: [], Solution: [] })
 
 function parse(markdown) {
   const lines = markdown.split('\n')
@@ -183,22 +186,22 @@ function parse(markdown) {
     const trimmed = line.trim()
 
     // Fence content is raw — no heading/label/feature interpretation inside
-    // it. Questions may carry untagged ``` blocks for sample input/output and
-    // Files uses them for file contents; Solutions carry exactly one tagged
-    // ```python block.
+    // it. Questions may carry untagged ``` blocks for sample input/output,
+    // Files uses them for file contents, Tests for authored test cases;
+    // Solutions carry exactly one tagged ```python block.
     if (inFence || trimmed.startsWith('```')) {
       if (!trimmed.startsWith('```')) {
         body[currentKey].push(line)
         continue
       }
-      if (currentLabel === '**Question:**' || currentLabel === '**Files:**') {
-        const what = currentLabel === '**Files:**' ? 'file contents' : 'sample I/O fences'
-        if (trimmed !== '```') fail(where, `${what} in ${currentLabel} must be untagged \`\`\` blocks`)
+      const untagged = { '**Question:**': 'sample I/O fences', '**Files:**': 'file contents', '**Tests:**': 'test fences' }
+      if (untagged[currentLabel]) {
+        if (trimmed !== '```') fail(where, `${untagged[currentLabel]} in ${currentLabel} must be untagged \`\`\` blocks`)
         inFence = !inFence
         body[currentKey].push('```')
         continue
       }
-      if (currentLabel !== '**Solution:**') fail(where, 'code fence outside the **Question:**, **Files:** and **Solution:** sections')
+      if (currentLabel !== '**Solution:**') fail(where, 'code fence outside the **Question:**, **Files:**, **Tests:** and **Solution:** sections')
       if (!inFence && body.Solution.some(x => typeof x !== 'string')) fail(where, 'more than one code block in **Solution:**')
       inFence = !inFence
       body[currentKey].push({ fence: trimmed })
@@ -232,8 +235,8 @@ function parse(markdown) {
     // stray labels that look like the real thing but aren't — wrong case, a
     // missing colon, or the colon inside the asterisks (`**Hints:**`). Exact
     // labels never reach this check: the loop above claims them first.
-    if (/^\*\*\s*(?:Skills|Features|Question|Files?|Hints?|Solution)\s*\**\s*:?\s*\**$/i.test(trimmed)) {
-      fail(where, `malformed label "${trimmed}" — labels are exactly **Skills:**, **Question:**, **Files:**, **Hints:**, **Solution:**`)
+    if (/^\*\*\s*(?:Skills|Features|Question|Files?|Tests?|Hints?|Solution)\s*\**\s*:?\s*\**$/i.test(trimmed)) {
+      fail(where, `malformed label "${trimmed}" — labels are exactly **Skills:**, **Question:**, **Files:**, **Hints:**, **Tests:**, **Solution:**`)
     }
 
     if (inFence || (currentLabel === '**Solution:**' && body.Solution.length > 0)) {
@@ -269,7 +272,7 @@ function buildKata(kata, body, seenLabels) {
   if (!seenLabels.includes('**Skills:**')) fail(where, 'missing **Skills:**')
   if (!seenLabels.includes('**Question:**')) fail(where, 'missing **Question:**')
   if (!seenLabels.includes('**Solution:**')) fail(where, 'missing **Solution:**')
-  const optional = ['**Files:**', '**Hints:**'].filter(l => seenLabels.includes(l))
+  const optional = ['**Files:**', '**Hints:**', '**Tests:**'].filter(l => seenLabels.includes(l))
   const expectedOrder = ['**Skills:**', '**Question:**', ...optional, '**Solution:**']
   if (seenLabels.join('|') !== expectedOrder.join('|')) fail(where, `labels out of order: ${seenLabels.join(', ')}`)
 
@@ -294,6 +297,9 @@ function buildKata(kata, body, seenLabels) {
   const files = parseFiles(body.Files, where)
   if (seenLabels.includes('**Files:**') && Object.keys(files).length === 0) fail(where, '**Files:** declares no files')
 
+  const authored = parseTests(body.Tests, where)
+  if (seenLabels.includes('**Tests:**') && authored.length === 0) fail(where, '**Tests:** declares no tests')
+
   const fenceLines = body.Solution.filter(l => typeof l !== 'string')
   if (fenceLines.length !== 2) fail(where, '**Solution:** must contain exactly one ```python code block')
   if (fenceLines[0].fence !== '```python') fail(where, `solution fence must be tagged \`python\`, got "${fenceLines[0].fence}"`)
@@ -311,7 +317,7 @@ function buildKata(kata, body, seenLabels) {
     starter: null,
     files,
     solution,
-    tests: null,
+    tests: authored.length > 0 ? authored : null,
   }
 }
 
@@ -370,6 +376,42 @@ function parseFiles(lines, where) {
   // state 'content' here is an unclosed fence, which flushKata reports
   if (state === 'await') fail(where, `file "${name}" has no content — its name line must be followed by a \`\`\` fence`)
   return files
+}
+
+/** Parse a **Tests:** body into [{ stdin, stdout }] — one untagged fence per
+ * test: stdin lines, a lone `->` separator, then the expected-stdout lines.
+ * Blank lines are stripped at the fence-content edges only; interior blanks
+ * are significant (a stdin that reads until a blank line needs them). */
+function parseTests(lines, where) {
+  const tests = []
+  let content = null // null between fences · array while inside one
+  for (const line of lines) {
+    if (line === '```') {
+      if (!content) {
+        content = []
+        continue
+      }
+      // close the fence — edge blank lines are formatting, interior ones stay
+      while (content.length > 0 && content[0].trim() === '') content.shift()
+      while (content.length > 0 && content[content.length - 1].trim() === '') content.pop()
+      const seps = []
+      content.forEach((l, i) => { if (l.replace(/[ \t]+$/, '') === '->') seps.push(i) })
+      if (seps.length !== 1) fail(where, `a **Tests:** fence must hold exactly one \`->\` separator line, found ${seps.length}`)
+      if (seps[0] === 0) fail(where, 'a **Tests:** fence needs at least one stdin line before its `->` separator')
+      const stdout = content.slice(seps[0] + 1)
+      tests.push({
+        stdin: content.slice(0, seps[0]).join('\n') + '\n',
+        stdout: stdout.length > 0 ? stdout.join('\n') + '\n' : '',
+      })
+      content = null
+      continue
+    }
+    if (content) content.push(line)
+    else if (line.trim() !== '') fail(where, `**Tests:** expects one \`\`\` fence per test, got "${line.trim()}"`)
+  }
+  // content still open here is an unclosed fence, which flushKata reports
+  if (tests.length > 8) fail(where, 'too many authored tests (max 8)')
+  return tests
 }
 
 /** Split on commas that are outside backticks; backticks are styling only. */
@@ -433,28 +475,71 @@ function deriveTests(kata) {
 }
 
 // ---------------------------------------------------------------------------
+// Authored-test gate: **Tests:** fences are a contract with the reference
+// solution — each is executed against it here, so an authored test that
+// disagrees with the solution fails the sync (and CI re-runs it on merge).
+
+const normalise = (s) => s.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')
+const preview = (s) => {
+  const head = s.slice(0, 200)
+  return JSON.stringify(head) + (head.length < s.length ? '…' : '')
+}
+
+function validateAuthoredTests(kata, tests) {
+  const where = `kata ${kata.n} (${kata.title})`
+  const dir = mkdtempSync(join(tmpdir(), 'kata-'))
+  try {
+    writeFileSync(join(dir, 'solution.py'), kata.solution)
+    // the kata's own files sit beside the solution, where the app puts them
+    // for the learner
+    for (const [name, content] of Object.entries(kata.files)) {
+      writeFileSync(join(dir, name), content)
+    }
+    tests.forEach((test, i) => {
+      const res = spawnSync('python3', ['-I', '-B', 'solution.py'], {
+        cwd: dir,
+        input: test.stdin,
+        encoding: 'utf8',
+        timeout: RUN_TIMEOUT_MS,
+      })
+      if (res.error) fail(where, `authored test #${i + 1} could not run: ${res.error.code ?? res.error.message}`)
+      if (res.status !== 0 || normalise(res.stdout) !== normalise(test.stdout)) {
+        fail(where, `authored test #${i + 1} fails against the reference solution (exit code ${res.status}; expected stdout ${preview(test.stdout)}, got ${preview(res.stdout)})`)
+      }
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 const markdown = readFileSync(MD_PATH, 'utf8')
 let manifest
+const skipped = []
+let authored = 0
+let derived = 0
 try {
   manifest = parse(markdown)
+  for (const kata of manifest.katas) {
+    if (!kata.section) fail(`kata ${kata.n}`, 'not under any section')
+    if (kata.tests) {
+      validateAuthoredTests(kata, kata.tests) // authored tests ship only if the gate passes
+      authored++
+      continue
+    }
+    const result = deriveTests(kata)
+    if (result.tests) {
+      kata.tests = result.tests
+      derived++
+    } else {
+      skipped.push(`${kata.n}. ${kata.title} — ${result.skipped}`)
+    }
+  }
 } catch (err) {
   console.error(`\n${MD_PATH} does not conform to the kata markdown format:\n`)
   console.error(err instanceof FormatError ? err.message : err)
   process.exit(1)
-}
-
-const skipped = []
-let derived = 0
-for (const kata of manifest.katas) {
-  if (!kata.section) fail(`kata ${kata.n}`, 'not under any section')
-  const result = deriveTests(kata)
-  if (result.tests) {
-    kata.tests = result.tests
-    derived++
-  } else {
-    skipped.push(`${kata.n}. ${kata.title} — ${result.skipped}`)
-  }
 }
 
 const seenIds = new Set()
@@ -477,6 +562,6 @@ mkdirSync(dirname(OUT_PATH), { recursive: true })
 writeFileSync(OUT_PATH, JSON.stringify(manifest, (key, value) => (key === 'solution' ? undefined : value), 2) + '\n')
 
 console.log(`${manifest.katas.length} katas in ${manifest.parts.length} parts / ${manifest.sections.length} sections`)
-console.log(`tests derived for ${derived} katas, ${skipped.length} skipped:`)
+console.log(`tests: ${authored} authored · ${derived} derived · ${skipped.length} skipped:`)
 for (const line of skipped) console.log(`  - ${line}`)
 console.log(`wrote ${OUT_PATH}`)

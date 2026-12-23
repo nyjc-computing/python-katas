@@ -308,7 +308,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "0100,0011,1010,1001\n",
+          "stdout": "1010\n"
+        }
+      ]
     },
     {
       "id": "008-even-or-odd",
@@ -351,7 +356,16 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "Yes\n",
+          "stdout": "Yes\n"
+        },
+        {
+          "stdin": "no\n",
+          "stdout": "No\n"
+        }
+      ]
     },
     {
       "id": "010-numbers-whose-digits-are-all-even",
@@ -446,7 +460,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "Hello world\nPractice makes perfect\n\n",
+          "stdout": "HELLO WORLD\nPRACTICE MAKES PERFECT\n"
+        }
+      ]
     },
     {
       "id": "014-net-bank-balance-from-a-transaction-log",
@@ -467,7 +486,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "D 300\nD 300\nW 200\nD 100\n\n",
+          "stdout": "500\n"
+        }
+      ]
     },
     {
       "id": "015-sum-the-series-1-2-2-3-n-n-1",
@@ -486,7 +510,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "5\n",
+          "stdout": "3.5500000000000003\n"
+        }
+      ]
     },
     {
       "id": "016-generate-all-subject-verb-object-sentences",
@@ -604,7 +633,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "3,5\n",
+          "stdout": "[[0, 0, 0, 0, 0], [0, 1, 2, 3, 4], [0, 2, 4, 6, 8]]\n"
+        }
+      ]
     },
     {
       "id": "021-multiplication-table",
@@ -647,7 +681,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "hello world! 123\n",
+          "stdout": "LETTERS 10\nDIGITS 3\n"
+        }
+      ]
     },
     {
       "id": "023-count-upper-case-and-lower-case-letters",
@@ -666,7 +705,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "Hello world!\n",
+          "stdout": "UPPER CASE 1\nLOWER CASE 9\n"
+        }
+      ]
     },
     {
       "id": "024-compute-a-aa-aaa-aaaa",
@@ -685,7 +729,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "9\n",
+          "stdout": "11106\n"
+        }
+      ]
     },
     {
       "id": "025-percent-encode-a-string",
@@ -1017,7 +1066,16 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "rise to vote sir\n",
+          "stdout": "ris etov ot esir\n"
+        },
+        {
+          "stdin": "Python\n",
+          "stdout": "nohtyP\n"
+        }
+      ]
     },
     {
       "id": "038-characters-at-even-indexes",
@@ -1035,7 +1093,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "H1e2l3l4o5w6o7r8l9d\n",
+          "stdout": "Helloworld\n"
+        }
+      ]
     },
     {
       "id": "039-remove-duplicates-preserving-order",
@@ -1079,7 +1142,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "34,67,55,33,12,98\n",
+          "stdout": "['34', '67', '55', '33', '12', '98']\n('34', '67', '55', '33', '12', '98')\n"
+        }
+      ]
     },
     {
       "id": "041-tuple-of-squares-1-20",
@@ -1170,7 +1238,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "8\n",
+          "stdout": "{1: 1, 2: 4, 3: 9, 4: 16, 5: 25, 6: 36, 7: 49, 8: 64}\n"
+        }
+      ]
     },
     {
       "id": "045-dictionary-of-squares-1-3",
@@ -1285,7 +1358,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "abcdefgabc\n",
+          "stdout": "a,2\nb,2\nc,2\nd,1\ne,1\nf,1\ng,1\n"
+        }
+      ]
     },
     {
       "id": "050-square-each-odd-number-in-a-list",
@@ -1305,7 +1383,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "1,2,3,4,5,6,7,8,9\n",
+          "stdout": "1,9,25,49,81\n"
+        }
+      ]
     },
     {
       "id": "051-remove-even-numbers-from-a-list",
@@ -1439,7 +1522,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "8\n",
+          "stdout": "40320\n"
+        }
+      ]
     },
     {
       "id": "057-f-n-f-n-1-100",
@@ -1457,7 +1545,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "5\n",
+          "stdout": "501\n"
+        }
+      ]
     },
     {
       "id": "058-fibonacci-number-f-n",
@@ -1475,7 +1568,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "7\n",
+          "stdout": "13\n"
+        }
+      ]
     },
     {
       "id": "059-fibonacci-sequence-as-a-comma-separated-string",
@@ -1496,7 +1594,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "7\n",
+          "stdout": "0,1,1,2,3,5,8,13\n"
+        }
+      ]
     },
     {
       "id": "060-a-string-handling-class",
@@ -1515,7 +1618,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "string handling\n",
+          "stdout": "STRING HANDLING\n"
+        }
+      ]
     },
     {
       "id": "061-class-attribute-vs-instance-attribute",
@@ -1790,7 +1898,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "100,150,180\n",
+          "stdout": "18,22,24\n"
+        }
+      ]
     },
     {
       "id": "074-robots-distance-from-the-origin",
@@ -1811,7 +1924,12 @@
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "UP 5\nDOWN 3\nLEFT 3\nRIGHT 2\n\n",
+          "stdout": "2\n"
+        }
+      ]
     },
     {
       "id": "075-a-random-float-scaled",
@@ -2013,5 +2131,5 @@
       ]
     }
   ],
-  "digest": "8ddebe46f66e9baa"
+  "digest": "b9f27a3cb1fa505b"
 }

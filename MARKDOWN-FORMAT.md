@@ -45,6 +45,13 @@ same commit.
 **Hints:**                            ← OPTIONAL
 <one or more hints, separated by blank lines>
 
+**Tests:**                            ← OPTIONAL — hand-authored auto-check tests
+```                                   ← untagged fence per test — never ```python
+<stdin lines>                         ← interior blank lines are significant
+->
+<expected stdout lines>
+```
+
 **Solution:**
 ```python
 <runnable Python 3 program>
@@ -65,16 +72,19 @@ message:
 1. **Heading order** — katas are numbered `### N.` sequentially from 1 with
    no gaps or repeats; sections are numbered sequentially from 1.
 2. **Label order** — inside a kata, `**Skills:**`, `**Question:**`,
-   [`**Files:**`], [`**Hints:**`], `**Solution:**` appear exactly once each,
-   in that order. The labels are exact: `**Hint:**`, `**hints:**`, `**File:**`,
-   `**Hints**` without the colon are all errors, not variants. `**Skills:**`
-   is an inline label — its content sits on the same line; the other labels
-   stand alone.
+   [`**Files:**`], [`**Hints:**`], [`**Tests:**`], `**Solution:**` appear
+   exactly once each, in that order. The labels are exact: `**Hint:**`,
+   `**hints:**`, `**File:**`, `**Test:**`, `**Hints**` without the colon are
+   all errors, not variants. `**Skills:**` is an inline label — its content
+   sits on the same line; the other labels stand alone.
 3. **Code fences** — the `**Solution:**` section contains exactly one fenced
    block, tagged `python`. `**Question:**` may additionally carry untagged
-   ``` blocks for sample input/output, and `**Files:**` uses them for file
-   contents. Fences anywhere else (Hints, Skills, stray labels) are errors,
-   and an unclosed fence fails the kata.
+   ``` blocks for sample input/output, `**Files:**` uses them for file
+   contents, and `**Tests:**` carries one untagged fence per authored test
+   (a ```python-tagged fence there is an error — the tagged form stays
+   Solution-only, which is what check-solutions.py assumes). Fences anywhere
+   else (Hints, Skills, stray labels) are errors, and an unclosed fence
+   fails the kata.
 4. **Non-empty content** — skills line, question, and the solution block
    must be non-empty.
 5. **Unique titles** — titles must be unique (they feed the stable slug ids;
@@ -98,7 +108,7 @@ message:
 | `hints`    | optional | Split on blank lines into an array, revealed progressively in the app. |
 | `files`    | optional | `{ name: content }` from `**Files:**`. The fenced lines become the file's lines, each ending in a newline, as a real text file's do. Shipped to the learner (see below); `{}` when the kata declares none. |
 | `solution` | required | The python block, verbatim, runnable as a standalone program. **Stays in the markdown only** — the sync executes it to derive tests and never copies it into `build/katas.json`. |
-| `tests`    | derived  | See below. |
+| `tests`    | authored or derived | `{ stdin, stdout }` pairs — hand-authored under `**Tests:**` (see "Authored tests" below) or derived from the solution (see below); `null` when neither, meaning "checked by eye". |
 
 ## Auto-derived tests
 
@@ -110,14 +120,56 @@ auto-check learner programs by comparing console output.
 Solutions are **excluded** from test derivation (and get `tests: null`,
 meaning "checked by eye") when they:
 
-- call `input()` — the stdin to feed isn't derivable from the markdown
-  (authoring per-kata stdin is future work), or
+- call `input()` — derivation can't know the stdin to feed (hand-author it
+  under `**Tests:**` instead — see below), or
 - use `random` or `timeit` — output isn't reproducible.
 
-The sync prints which katas were skipped and why. To make an input-reading
-kata auto-checkable, the markdown format itself would need to grow a
-machine-readable stdin field — don't encode stdin in the prose and expect it
-to be picked up.
+The sync prints which katas were skipped and why. An input-reading kata is
+made auto-checkable by hand-authoring its tests under `**Tests:**` — the
+machine-readable stdin lives in the markdown itself, where the sync parses
+it; stdin encoded in the prose stays unread prose.
+
+### Authored tests
+
+`**Tests:**` is optional and sits between `**Hints:**` and `**Solution:**`
+(directly before `**Solution:**` when the kata has no hints). It holds one
+untagged ``` fence per test — never a ```python-tagged one, which stays a
+Solution-only form (`check-solutions.py` assumes exactly one of those per
+kata). Inside a fence: the stdin lines, a lone `->` separator line, then
+the expected stdout lines.
+
+````markdown
+**Tests:**
+
+```
+0100,0011,1010,1001
+->
+1010
+```
+````
+
+Separator semantics:
+
+- Exactly one `->` per fence; trailing spaces/tabs on that line are
+  ignored. Lines before it feed stdin; lines after it are the expected
+  stdout.
+- Blank lines are stripped at the fence-content edges only. Interior blank
+  lines are significant on the stdin side — a kata that reads until a
+  blank line encodes that blank in the test. An empty stdout side is legal
+  and produces a test expecting no output; a fence with no stdin lines is
+  an error.
+- At most 8 tests per kata.
+
+**The gate.** At sync time every authored test is executed against the
+kata's own reference solution — the same staged run derivation uses (the
+kata's files beside `solution.py`, 10 s timeout). A test passes only when
+the solution exits 0 and its stdout equals the expected stdout after
+trailing-whitespace normalisation (end-of-line spaces/tabs and trailing
+newlines are ignored; everything else must match). Anything else fails the
+sync, and CI re-runs the sync on every merge — an authored test that
+disagrees with the reference solution cannot merge. Authored tests must be
+deterministic: a `random`/`timeit` solution would fail the gate, so such
+katas keep `tests: null` — don't author tests for them.
 
 **Solutions never ship.** `build/katas.json` omits the solution entirely —
 it is executed for test derivation, then dropped. The JSON is what learners'

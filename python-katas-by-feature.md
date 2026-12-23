@@ -146,6 +146,15 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+0100,0011,1010,1001
+->
+1010
+```
+
 **Solution:**
 
 ```python
@@ -191,6 +200,21 @@ Write a program that accepts a string as input and prints "Yes" if the string is
 
 **Hints:**
 Use an `if` statement to test the condition.
+
+**Tests:**
+
+```
+Yes
+->
+Yes
+```
+
+```
+no
+->
+No
+```
+
 **Solution:**
 
 ```python
@@ -289,6 +313,18 @@ PRACTICE MAKES PERFECT
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+Hello world
+Practice makes perfect
+
+->
+HELLO WORLD
+PRACTICE MAKES PERFECT
+```
+
 **Solution:**
 
 ```python
@@ -333,6 +369,19 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+D 300
+D 300
+W 200
+D 100
+
+->
+500
+```
+
 **Solution:**
 
 ```python
@@ -370,6 +419,15 @@ the program should print:
 
 **Hints:**
 Use `float()` to convert an integer to a float.
+
+**Tests:**
+
+```
+5
+->
+3.5500000000000003
+```
+
 **Solution:**
 
 ```python
@@ -522,6 +580,15 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console as two comma-separated numbers.
+
+**Tests:**
+
+```
+3,5
+->
+[[0, 0, 0, 0, 0], [0, 1, 2, 3, 4], [0, 2, 4, 6, 8]]
+```
+
 **Solution:**
 
 ```python
@@ -596,6 +663,16 @@ DIGITS 3
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+hello world! 123
+->
+LETTERS 10
+DIGITS 3
+```
+
 **Solution:**
 
 ```python
@@ -634,6 +711,16 @@ LOWER CASE 9
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+Hello world!
+->
+UPPER CASE 1
+LOWER CASE 9
+```
+
 **Solution:**
 
 ```python
@@ -671,6 +758,15 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+9
+->
+11106
+```
+
 **Solution:**
 
 ```python
@@ -1307,6 +1403,21 @@ ris etov ot esir
 
 **Hints:**
 Use slicing with `[::-1]` to reverse a string.
+
+**Tests:**
+
+```
+rise to vote sir
+->
+ris etov ot esir
+```
+
+```
+Python
+->
+nohtyP
+```
+
 **Solution:**
 
 ```python
@@ -1336,6 +1447,15 @@ Helloworld
 
 **Hints:**
 Use slicing with `[::2]` to take every second character.
+
+**Tests:**
+
+```
+H1e2l3l4o5w6o7r8l9d
+->
+Helloworld
+```
+
 **Solution:**
 
 ```python
@@ -1389,6 +1509,16 @@ the program should print:
 **Hints:**
 Assume the input is supplied through the console.
 Use `tuple()` to convert a list to a tuple.
+
+**Tests:**
+
+```
+34,67,55,33,12,98
+->
+['34', '67', '55', '33', '12', '98']
+('34', '67', '55', '33', '12', '98')
+```
+
 **Solution:**
 
 ```python
@@ -1489,6 +1619,15 @@ the program should print:
 **Hints:**
 Assume the input is supplied through the console.
 Use `dict()` or `{}` to create an empty dictionary.
+
+**Tests:**
+
+```
+8
+->
+{1: 1, 2: 4, 3: 9, 4: 16, 5: 25, 6: 36, 7: 49, 8: 64}
+```
+
 **Solution:**
 
 ```python
@@ -1628,6 +1767,21 @@ g,1
 **Hints:**
 Use a `dict` to store key/value pairs.
 Use `dict.get()` to look up a key with a default value.
+
+**Tests:**
+
+```
+abcdefgabc
+->
+a,2
+b,2
+c,2
+d,1
+e,1
+f,1
+g,1
+```
+
 **Solution:**
 
 ```python
@@ -1665,6 +1819,15 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+1,2,3,4,5,6,7,8,9
+->
+1,9,25,49,81
+```
+
 **Solution:**
 
 ```python
@@ -1782,6 +1945,15 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+8
+->
+40320
+```
+
 **Solution:**
 
 ```python
@@ -1818,6 +1990,15 @@ the program should print:
 
 **Hints:**
 Define a recursive function — one that calls itself — and give it a base case that stops the recursion.
+
+**Tests:**
+
+```
+5
+->
+501
+```
+
 **Solution:**
 
 ```python
@@ -1859,6 +2040,15 @@ the program should print:
 
 **Hints:**
 Define a recursive function — one that calls itself — and give it base cases for `n = 0` and `n = 1`.
+
+**Tests:**
+
+```
+7
+->
+13
+```
+
 **Solution:**
 
 ```python
@@ -1905,6 +2095,15 @@ Use a list comprehension to build the list of values.
 Use `str.join()` to join a list of strings.
 
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+7
+->
+0,1,1,2,3,5,8,13
+```
+
 **Solution:**
 
 ```python
@@ -1939,6 +2138,15 @@ Include a short test that calls both methods.
 
 **Hints:**
 Use the `__init__()` method to initialise the object's attributes.
+
+**Tests:**
+
+```
+string handling
+->
+STRING HANDLING
+```
+
 **Solution:**
 
 ```python
@@ -2324,6 +2532,15 @@ the program should print:
 **Hints:**
 If a result is a decimal, round it to the nearest whole number — for example, `26.0` should be printed as `26`.
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+100,150,180
+->
+18,22,24
+```
+
 **Solution:**
 
 ```python
@@ -2372,6 +2589,19 @@ the program should print:
 
 **Hints:**
 Assume the input is supplied through the console.
+
+**Tests:**
+
+```
+UP 5
+DOWN 3
+LEFT 3
+RIGHT 2
+
+->
+2
+```
+
 **Solution:**
 
 ```python
