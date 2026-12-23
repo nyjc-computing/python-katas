@@ -273,9 +273,10 @@ rules); the rest is reviewed by hand.
   construct the kata hasn't taught (e.g. no comprehensions in a basic-`for`
   kata) — with the exception of the PEP 8 rules above, which apply
   everywhere.
-- **Behavior must not change.** The sync derives the auto-check tests by
-  executing solutions, and the questions' verbatim sample outputs describe
-  the solutions' behavior — a solution edit that changes stdout or exit
-  status silently re-bases what learners are checked against. Verify with
-  `npm run sync` before committing: the derived-tests count and skip list
-  must be unchanged.
+- **Behavior changes only with the question.** The sync derives the
+  auto-check tests by executing solutions, and the questions' verbatim
+  sample outputs describe the solutions' behavior — a solution edit that
+  changes stdout or exit status must therefore update the question's
+  sample output and any authored `**Tests:**` block in the same commit.
+  Style-only edits keep the derived-tests count and skip list unchanged.
+  Verify with `npm run sync` before committing.

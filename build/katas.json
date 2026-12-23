@@ -504,16 +504,17 @@
         "accumulator",
         "data types"
       ],
-      "question": "Write a program that computes `1/2 + 2/3 + 3/4 + … + n/(n+1)` for a given `n` (`n > 0`) supplied through the console.\n\nFor example, given the input:\n\n```\n5\n```\n\nthe program should print:\n\n```\n3.55\n```",
+      "question": "Write a program that computes `1/2 + 2/3 + 3/4 + … + n/(n+1)` for a given `n` (`n > 0`) supplied through the console. Print the sum rounded to 2 decimal places.\n\nFor example, given the input:\n\n```\n5\n```\n\nthe program should print:\n\n```\n3.55\n```",
       "hints": [
-        "Use `float()` to convert an integer to a float."
+        "Use `float()` to convert an integer to a float.",
+        "Use `round(total, 2)` to round the sum to 2 decimal places."
       ],
       "starter": null,
       "files": {},
       "tests": [
         {
           "stdin": "5\n",
-          "stdout": "3.5500000000000003\n"
+          "stdout": "3.55\n"
         }
       ]
     },
@@ -1727,13 +1728,18 @@
         "class",
         "inheritance"
       ],
-      "question": "Define a class named `American` and a subclass of it named `NewYorker`.",
+      "question": "Define a class named `American` and a subclass of it named `NewYorker`. Then print whether `NewYorker` is a subclass of `American`.",
       "hints": [
         "Use `class Subclass(ParentClass)` to define a subclass."
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "True\n"
+        }
+      ]
     },
     {
       "id": "066-shape-and-square-overriding-area",
@@ -1812,15 +1818,21 @@
       "title": "Raise a RuntimeError",
       "section": "s12",
       "skills": [
-        "exception raising"
+        "exception raising",
+        "exception handling"
       ],
-      "question": "Write a program that raises a `RuntimeError` exception.",
+      "question": "Write a program that raises a `RuntimeError` and catches it in a `try`/`except` block, printing the exception's message when it is caught.",
       "hints": [
-        "Use the `raise` statement to raise an exception."
+        "Use the `raise` statement to raise an exception, and a matching `except` block to catch it."
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "something wrong\n"
+        }
+      ]
     },
     {
       "id": "070-catch-a-division-by-zero",
@@ -1852,15 +1864,22 @@
       "section": "s12",
       "skills": [
         "class",
-        "inheritance"
+        "inheritance",
+        "exception raising",
+        "exception handling"
       ],
-      "question": "Define a custom exception class that takes a string message as an attribute.",
+      "question": "Define a custom exception class that takes a string message as an attribute. Raise it with a message and catch it, printing that message.",
       "hints": [
         "A custom exception is a class that inherits from `Exception`."
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "something wrong\n"
+        }
+      ]
     },
     {
       "id": "072-assert-every-number-is-even",
@@ -1872,13 +1891,18 @@
         "fixed iteration",
         "tuple and list"
       ],
-      "question": "Write `assert` statements to verify that every number in the list `[2, 4, 6, 8]` is even.",
+      "question": "Write `assert` statements to verify that every number in the list `[2, 4, 6, 8]` is even, then print `\"all even\"` once every assertion has passed.",
       "hints": [
         "Use `assert expression` to make an assertion."
       ],
       "starter": null,
       "files": {},
-      "tests": null
+      "tests": [
+        {
+          "stdin": "",
+          "stdout": "all even\n"
+        }
+      ]
     },
     {
       "id": "073-evaluate-q-2cd-h",
@@ -2131,5 +2155,5 @@
       ]
     }
   ],
-  "digest": "b9f27a3cb1fa505b"
+  "digest": "18989a28d3f989d4"
 }

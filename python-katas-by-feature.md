@@ -403,7 +403,7 @@ print(net_amount)
 **Skills:** input, fixed iteration, accumulator, data types
 
 **Question:**
-Write a program that computes `1/2 + 2/3 + 3/4 + … + n/(n+1)` for a given `n` (`n > 0`) supplied through the console.
+Write a program that computes `1/2 + 2/3 + 3/4 + … + n/(n+1)` for a given `n` (`n > 0`) supplied through the console. Print the sum rounded to 2 decimal places.
 
 For example, given the input:
 
@@ -420,12 +420,14 @@ the program should print:
 **Hints:**
 Use `float()` to convert an integer to a float.
 
+Use `round(total, 2)` to round the sum to 2 decimal places.
+
 **Tests:**
 
 ```
 5
 ->
-3.5500000000000003
+3.55
 ```
 
 **Solution:**
@@ -435,7 +437,7 @@ n = int(input())
 total = 0.0
 for i in range(1, n + 1):
     total += i / (i + 1)
-print(total)
+print(round(total, 2))
 ```
 
 ### 16. Generate all subject–verb–object sentences
@@ -2307,7 +2309,7 @@ print(cipher.decode(encoded))
 **Skills:** class, inheritance
 
 **Question:**
-Define a class named `American` and a subclass of it named `NewYorker`.
+Define a class named `American` and a subclass of it named `NewYorker`. Then print whether `NewYorker` is a subclass of `American`.
 
 **Hints:**
 Use `class Subclass(ParentClass)` to define a subclass.
@@ -2322,10 +2324,7 @@ class NewYorker(American):
     pass
 
 
-american = American()
-new_yorker = NewYorker()
-print(american)
-print(new_yorker)
+print(issubclass(NewYorker, American))
 ```
 
 ### 66. Shape and Square: overriding `area()`
@@ -2420,17 +2419,20 @@ American.print_nationality()
 ## 12. Exceptions & assertions
 ### 69. Raise a RuntimeError
 
-**Skills:** exception raising
+**Skills:** exception raising, exception handling
 
 **Question:**
-Write a program that raises a `RuntimeError` exception.
+Write a program that raises a `RuntimeError` and catches it in a `try`/`except` block, printing the exception's message when it is caught.
 
 **Hints:**
-Use the `raise` statement to raise an exception.
+Use the `raise` statement to raise an exception, and a matching `except` block to catch it.
 **Solution:**
 
 ```python
-raise RuntimeError('something wrong')
+try:
+    raise RuntimeError('something wrong')
+except RuntimeError as err:
+    print(err)
 ```
 
 ### 70. Catch a division by zero
@@ -2461,10 +2463,10 @@ finally:
 
 ### 71. A custom exception class
 
-**Skills:** class, inheritance
+**Skills:** class, inheritance, exception raising, exception handling
 
 **Question:**
-Define a custom exception class that takes a string message as an attribute.
+Define a custom exception class that takes a string message as an attribute. Raise it with a message and catch it, printing that message.
 
 **Hints:**
 A custom exception is a class that inherits from `Exception`.
@@ -2482,7 +2484,10 @@ class MyError(Exception):
         self.msg = msg
 
 
-error = MyError("something wrong")
+try:
+    raise MyError('something wrong')
+except MyError as err:
+    print(err.msg)
 ```
 
 ### 72. Assert every number is even
@@ -2490,7 +2495,7 @@ error = MyError("something wrong")
 **Skills:** assert, fixed iteration, tuple and list
 
 **Question:**
-Write `assert` statements to verify that every number in the list `[2, 4, 6, 8]` is even.
+Write `assert` statements to verify that every number in the list `[2, 4, 6, 8]` is even, then print `"all even"` once every assertion has passed.
 
 **Hints:**
 Use `assert expression` to make an assertion.
@@ -2500,6 +2505,8 @@ Use `assert expression` to make an assertion.
 li = [2, 4, 6, 8]
 for i in li:
     assert i % 2 == 0
+
+print('all even')
 ```
 
 ---
